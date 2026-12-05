@@ -1,0 +1,17 @@
+{
+  "session": {
+    "path": "/api/auth/session",
+    "body": {
+      "idToken": "{{ID_TOKEN}}"
+    }
+  },
+  "checks": [
+    {
+      "path": "/api/media?object=generated/{{UID}}/preview-smoke-missing.png",
+      "expect": [
+        404,
+        200
+      ]
+    }
+  ]
+}
