@@ -136,6 +136,7 @@ export default function SingleCardRender({ card, onUpdated, onBusy }: Props) {
                 onChange={(event) => { setArtwork(event.target.value as CardArtwork); setPreview(undefined); setError(""); }}>
                 <option value="saved">Automatic · saved or matching artwork</option>
                 <option value="history">Match original from history</option>
+                <option value="restored">Restore from card image</option>
                 <option value="forest">Original forest</option>
               </select>
             </label>
@@ -145,8 +146,8 @@ export default function SingleCardRender({ card, onUpdated, onBusy }: Props) {
           <div className="sticky -bottom-4 flex flex-wrap items-center gap-2 bg-card py-2 sm:-bottom-6">
             <RenderAction phase={phase} artwork={artwork} preview={preview} run={run}
               disabled={preview ? loaded !== original : !displayStatement(statement)}
-              acceptForest={(image) => {
-                setArtwork("forest");
+              acceptReplacement={(image) => {
+                if (image.recovery) setArtwork(image.recovery.artwork);
                 setPreview({ ...image, fallback: false });
               }} />
             <Button variant="ghost" disabled={phase === "saving"} onClick={close}>Cancel</Button>
@@ -178,7 +179,13 @@ function Comparison({ original, onLoad, preview, phase }: {
             {phase === "rendering" ? "Preparing preview…" : "Check the statement and background, then preview."}
           </div>
         )}
-        {preview?.fallback && (
+        {preview?.recovery?.artwork === "restored" && (
+          <p role="status" className="mt-2 rounded-xl bg-muted p-3 text-sm">
+            Restored from the card image. Areas behind the old lettering are approximate.
+            Check for leftover text or blurred details before saving.
+          </p>
+        )}
+        {preview?.fallback && preview.recovery?.artwork === "forest" && (
           <p role="status" className="mt-2 rounded-xl bg-muted p-3 text-sm">
             No earlier match found. The forest is a replacement, not the original. Accept it below or cancel to keep the original.
           </p>
@@ -191,9 +198,9 @@ function Comparison({ original, onLoad, preview, phase }: {
   );
 }
 
-function RenderAction({ phase, artwork, preview, disabled, run, acceptForest }: {
+function RenderAction({ phase, artwork, preview, disabled, run, acceptReplacement }: {
   phase?: Action; artwork: CardArtwork; preview?: Preview; disabled: boolean;
-  run: (action: Action) => void; acceptForest: (image: Preview) => void;
+  run: (action: Action) => void; acceptReplacement: (image: Preview) => void;
 }) {
   if (phase) return (
     <span role="status" className="flex items-center gap-2 text-sm">
@@ -203,7 +210,9 @@ function RenderAction({ phase, artwork, preview, disabled, run, acceptForest }: 
     </span>
   );
   if (preview?.fallback) return (
-    <Button disabled={disabled} variant="neutral" onClick={() => acceptForest(preview)}>Use forest instead</Button>
+    <Button disabled={disabled} variant="neutral" onClick={() => acceptReplacement(preview)}>
+      {preview.recovery?.artwork === "restored" ? "Use restored artwork" : "Use forest instead"}
+    </Button>
   );
   return (
     <Button disabled={disabled} onClick={() => run(preview ? "saving" : "rendering")}>

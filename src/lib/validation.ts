@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { displayStatement, IDEA_LIMIT, normalizeStatement, SHORTLIST_LIMIT } from "@/utils/ikigaiList";
 
-export const cardArtworkSchema = z.enum(["saved", "forest", "history"]);
+export const cardArtworkSchema = z.enum(["saved", "forest", "history", "restored"]);
 export const cardRecoverySchema = z.strictObject({
   statement: z.string().max(2000).transform(displayStatement).pipe(z.string().min(1)),
   artwork: cardArtworkSchema,

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { DocumentSnapshot } from "firebase-admin/firestore";
 import { DEFAULT_COVER } from "@/constants/ikigai";
 import { adminBucket, adminDb } from "@/firebase/firebaseAdmin";
-import { findHistoricalArt, historicalPath } from "@/lib/cardArtwork";
+import { historicalPath, recoverCardArtwork } from "@/lib/cardArtwork";
 import {
   approval, cardFingerprint, fields, imageInfo, matchesApproval, renderInput, savedCard, savedCards, source, versionOf,
 } from "@/lib/gallery";
@@ -29,7 +29,10 @@ export async function originalCard(uid: string, revision: string) {
   return { doc, card };
 }
 
-async function renderSource(uid: string, doc: DocumentSnapshot, request?: CardArtwork | "auto", historyId?: string) {
+type RenderSource = { artwork?: CardArtwork | "auto"; historyId?: string; preview?: boolean };
+
+async function renderSource(uid: string, doc: DocumentSnapshot, options: RenderSource = {}) {
+  const { artwork: request, historyId, preview } = options;
   const card = savedCard(uid, doc);
   if (card?.isCurrent) return "current" as const;
   if (!card) return { error: "Card no longer available. Refresh the list." };
@@ -47,7 +50,8 @@ async function renderSource(uid: string, doc: DocumentSnapshot, request?: CardAr
   });
 
   if (request === "forest") return resolved("forest");
-  if (request !== "history" || historyId) {
+  if (request === "restored" && !preview) return resolved("restored");
+  if (!preview || (request !== "history" && request !== "restored")) {
     const artwork = request === "auto" ? "saved" : request;
     if (!historyId && (!raw || raw === DEFAULT_COVER)) return resolved(artwork);
     const path = historyId ? await historicalPath(card, historyId) : savedCoverPath(uid, raw);
@@ -59,22 +63,23 @@ async function renderSource(uid: string, doc: DocumentSnapshot, request?: CardAr
     }
   }
 
-  const match = await findHistoricalArt(card, cover.generation);
+  const match = await recoverCardArtwork(card, cover.generation, request === "restored");
+  if (match && "restored" in match) return { ...resolved("restored"), restored: match.restored };
   if (match) return resolved("history", match.path, match.art.generation, match.id);
   if (request === "auto") return { ...resolved("forest"), fallback: true };
-  return { error: "No close match in the last 12 backgrounds before this card. Check the forest option or cancel." };
+  return { error: "Couldn’t recover a clean background from this card. Choose the forest or cancel to keep the original." };
 }
 
 export async function prepareRender(uid: string, revision: string, artwork?: CardArtwork | "auto") {
   const original = await originalCard(uid, revision);
   if (original === "current") return original;
   if (!original) return { error: "Card changed. Refresh before previewing." };
-  return renderSource(uid, original.doc, artwork);
+  return renderSource(uid, original.doc, { artwork, preview: true });
 }
 
 export async function replaceRender(uid: string, version: string, png: Buffer, recovery?: CardRecovery) {
   const [doc] = await adminDb.getAll(source(uid), { fieldMask: renderFields });
-  const initial = await renderSource(uid, doc, recovery?.artwork, recovery?.historyId);
+  const initial = await renderSource(uid, doc, recovery);
   if (initial === "current") return initial;
   if ("error" in initial || initial.version !== version) return false;
   const path = `generated/${uid}/${cardFileName(initial.card.savedAt, randomUUID())}`;
@@ -92,7 +97,7 @@ export async function replaceRender(uid: string, version: string, png: Buffer, r
     const [latest, entry] = await tx.getAll(source(uid), approval(uid), {
       fieldMask: [...renderFields, "featured", "submitted", "generation", "fingerprint"],
     });
-    const live = await renderSource(uid, latest, recovery?.artwork, recovery?.historyId);
+    const live = await renderSource(uid, latest, recovery);
     if (live === "current") return live;
     if ("error" in live || live.version !== version) return false;
     const { card } = live;

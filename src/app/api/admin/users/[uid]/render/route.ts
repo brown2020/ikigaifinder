@@ -29,6 +29,11 @@ export async function GET(request: Request, { params }: Context) {
       ...(render.historyId && { "X-Card-History": render.historyId }),
       ...("fallback" in render && { "X-Card-Fallback": "forest" }),
     };
+    if ("restored" in render && Buffer.isBuffer(render.restored)) {
+      return new Response(new Uint8Array(render.restored), {
+        headers: { ...responseHeaders, "X-Card-Fallback": "restored", "Content-Type": "image/png" },
+      });
+    }
     if (!render.background) return new Response(null, { status: 204, headers: responseHeaders });
     const media = await readStoredObject(render.background, undefined, render.generation);
     if (!media.ok) return failure(media.status);

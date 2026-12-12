@@ -74,8 +74,9 @@ export async function renderCard(input: CardRenderInput, signal: AbortSignal, ar
   if (!version) throw new Error("Missing image version");
   const generation = response.headers.get("X-Original-Generation");
   const historyId = response.headers.get("X-Card-History") ?? undefined;
-  const fallback = response.headers.get("X-Card-Fallback") === "forest";
-  const resolved = historyId ? "history" : fallback ? "forest" : artwork;
+  const replacement = response.headers.get("X-Card-Fallback");
+  const fallback = replacement === "forest" || replacement === "restored";
+  const resolved = historyId ? "history" : fallback ? replacement : artwork;
   const recovery: CardRecovery | undefined = resolved ? { statement, artwork: resolved, historyId } : undefined;
   const background = response.status === 204 ? await fetch(DEFAULT_COVER, { signal }) : response;
   await check(background);

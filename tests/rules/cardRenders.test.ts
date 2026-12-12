@@ -318,3 +318,41 @@ it("marks the forest as a replacement when no safe match exists and never switch
   expect((await recover(preview, "saved")).status).toBe(409);
   expect((await recover(preview, "forest")).status).toBe(204);
 });
+
+it("recovers a missing legacy background from the card, bound to the previewed generation", async () => {
+  const path = `${prefix}2024-12-29T18:00:00.000Z.png`;
+  const overlay = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080">
+    <rect x="106" y="360" width="868" height="360" rx="12" fill="black" opacity=".5"/>
+    <path d="M140 420h180 M140 515h710 M140 560h640 M810 665h120" stroke="white" stroke-width="12"/>
+  </svg>`);
+  const composite = await sharp(png).composite([{ input: overlay }]).png().toBuffer();
+  const upload = () => adminBucket.file(path).save(composite, { resumable: false, contentType: "image/png" });
+  await upload();
+  await doc.update({ ikigaiCoverImage: path, ikigaiCardStatement: "" });
+  const before = await doc.get();
+  expect((await prepare()).status).toBe(409);
+  for (const mode of ["auto", "history", "restored"]) {
+    const preview = await prepare(mode);
+    expect(preview.status).toBe(200);
+    expect(preview.headers.get("x-card-fallback")).toBe("restored");
+    expect(preview.headers.get("cache-control")).toBe("private, no-store");
+    const { data, info } = await sharp(Buffer.from(await preview.arrayBuffer())).raw().toBuffer({ resolveWithObject: true });
+    const rgb = (x: number, y: number) => Array.from(data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3));
+    expect(rgb(20, 20)).toEqual([153, 68, 34]);
+    for (const y of [420, 460, 515, 560]) {
+      const pixel = rgb(220, y);
+      expect(pixel.every((channel, i) => Math.abs(channel - [153, 68, 34][i]) < 3)).toBe(true);
+    }
+  }
+  const preview = await prepare("history");
+  expect((await recover(preview, "forest")).status).toBe(409);
+  expect((await doc.get()).updateTime).toEqual(before.updateTime);
+  await upload();
+  expect((await recover(preview, "restored")).status).toBe(409);
+  expect((await recover(await prepare("restored"), "restored")).status).toBe(204);
+  expect((await doc.get()).data()).toMatchObject({
+    ikigaiSharableUrl: true, ikigaiImage: background, ikigaiCardStatement: "Original wording.",
+    ikigaiSelected: { ikigai: "A later choice" },
+  });
+  expect((await adminBucket.file(path).exists())[0]).toBe(true);
+});

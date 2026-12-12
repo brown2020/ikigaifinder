@@ -226,7 +226,7 @@ export interface CardRenderInput {
   isCurrent: boolean;
 }
 
-export type CardArtwork = "saved" | "forest" | "history";
+export type CardArtwork = "saved" | "forest" | "history" | "restored";
 
 export interface CardRecovery {
   statement: string;
