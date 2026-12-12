@@ -7,6 +7,7 @@ const PUBLIC_ROUTES: { path: string; changeFrequency: Entry["changeFrequency"]; 
   { path: "/", changeFrequency: "weekly", priority: 1 },
   { path: "/ikigai-finder/quick", changeFrequency: "monthly", priority: 0.9 },
   { path: "/about", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/gallery", changeFrequency: "weekly", priority: 0.8 },
   { path: "/ikigai-finder", changeFrequency: "monthly", priority: 0.7 },
   { path: "/support", changeFrequency: "yearly", priority: 0.4 },
   { path: "/privacy-policy", changeFrequency: "yearly", priority: 0.3 },

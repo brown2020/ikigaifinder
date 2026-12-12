@@ -57,6 +57,14 @@ describe("firestore.rules", () => {
     await assertFails(getDoc(doc(alice(), "ikigaiUsersExtra/alice")));
   });
 
+  it("keeps gallery decisions server-only, even for the card owner", async () => {
+    for (const db of [visitor(), alice(), mallory()]) {
+      const review = doc(db, "_ikigaiGallery/alice");
+      await assertFails(getDoc(review));
+      await assertFails(setDoc(review, { featured: "yes" }));
+    }
+  });
+
   it("keeps voting links, markers and results server-only, including for the owner", async () => {
     for (const db of [visitor(), alice(), mallory()]) {
       const poll = doc(db, "_friendPolls/alice");

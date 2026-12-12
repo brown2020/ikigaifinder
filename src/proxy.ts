@@ -8,6 +8,7 @@ import { contentSecurityPolicy } from "@/lib/contentSecurityPolicy";
  * Protected routes that require authentication
  */
 const PROTECTED_ROUTES = [
+  "/admin",
   "/dashboard",
   "/generate-ikigai",
   "/profile",
@@ -106,6 +107,7 @@ function continueWithCsp(request: NextRequest): NextResponse {
  */
 export const config = {
   matcher: [
+    "/admin/:path*",
     {
       // HTML documents, including public pages, so they receive the nonce CSP.
       // Auth is still checked only for protected routes inside the function.

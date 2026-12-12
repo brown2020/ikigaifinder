@@ -21,6 +21,14 @@ export function mediaUrlForPath(path: string): string {
   return `/api/media?object=${encodeURIComponent(path)}`;
 }
 
+/** Only the owner's generated images are valid saved cards, never profile photos. */
+export function savedCoverPath(uid: string, stored: unknown): string | null {
+  if (typeof stored !== "string") return null;
+  const path = objectPathFromStored(stored, process.env.NEXT_PUBLIC_FIREBASE_STORAGEBUCKET);
+  const object = path && parseObjectPath(path);
+  return object && object.uid === uid && object.area === "generated" ? path : null;
+}
+
 /**
  * Object path from a raw path, an app media URL, or a URL in this bucket.
  * Returns null for any other host so callers do not pass it through.

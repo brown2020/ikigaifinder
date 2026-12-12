@@ -8,5 +8,6 @@ export const maxDuration = 120;
 /** GET /api/media?object=generated/{uid}/{file} */
 export async function GET(request: NextRequest) {
   const objectPath = request.nextUrl.searchParams.get("object") ?? "";
-  return serveStoredMedia(parseObjectPath(objectPath) ? objectPath : null, false);
+  const generation = request.nextUrl.searchParams.get("generation") ?? undefined;
+  return serveStoredMedia(parseObjectPath(objectPath) ? objectPath : null, false, generation);
 }

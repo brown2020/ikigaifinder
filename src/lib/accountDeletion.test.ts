@@ -40,6 +40,7 @@ describe("deleteAccountData", () => {
       "ikigaiUsers/user123",
       "ikigaiProfiles/user123",
       "_friendPolls/user123",
+      "_ikigaiGallery/user123",
       "_rateLimits/ai:user123",
       "_rateLimits/img:user123",
     ]);

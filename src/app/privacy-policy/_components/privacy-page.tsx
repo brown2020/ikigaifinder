@@ -90,6 +90,13 @@ const privacyPolicyContent: PrivacyPolicySection[] = [
     ],
   },
   {
+    title: "Publishing and account administration",
+    paragraphs: [
+      "Publishing makes your saved card, statement and matching map words available to anyone with the link. Submitting your card to the community gallery is a separate choice. If approved, your card, chosen card name and a link to your page appear in the gallery. You can withdraw the card without unpublishing the page. Unpublishing removes both, but cannot recall copies others have saved.",
+      "For account support and gallery review, the site administrator can see account and profile details, sign-in information, your chosen statement and your saved card, including an unpublished card. The admin directory does not show questionnaire answers, private reports, next steps or check-ins.",
+    ],
+  },
+  {
     title: "Friend invitations",
     paragraphs: [
       "If you create a voting link, anyone with it can see the three titles, qualities and statements in your preview. Review them for personal details before sharing. The invitation does not include your questionnaire, private insights or choice. Changing your answers or your card’s visibility does not change the invitation.",

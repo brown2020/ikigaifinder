@@ -15,7 +15,7 @@ import CardFormatDownloads from "@/components/share/CardFormatDownloads";
 import CheckInCard from "@/components/journey/CheckInCard";
 import ExperimentCard from "@/components/journey/ExperimentCard";
 import { CIRCLE_BY_STEP, type CircleId } from "@/constants/ikigai";
-import { useIkigaiStore, useProfileStore, selectFormattedName } from "@/zustand";
+import { useAuthStore, useIkigaiStore, useProfileStore, selectFormattedName } from "@/zustand";
 import { usablePersonName } from "@/utils/personName";
 import { displayStatement, FUTURES_PER_RUN, normalizeStatement } from "@/utils/ikigaiList";
 import { canGenerate, hasCurrentReport, isSectionStarted, resumeHref } from "@/utils/journey";
@@ -24,6 +24,7 @@ import type { Ikigai, IkigaiSummary } from "@/types";
 interface DashboardPageProps {
   userId: string;
   initial: IkigaiSummary;
+  admin?: boolean;
 }
 
 const CARD_ACTIONS = [
@@ -38,7 +39,8 @@ function Greeting() {
   return <Eyebrow>{firstName ? `Welcome back, ${firstName}` : "Welcome back"}</Eyebrow>;
 }
 
-export default function DashboardPage({ userId, initial }: DashboardPageProps): React.ReactElement {
+export default function DashboardPage({ userId, initial, admin }: DashboardPageProps): React.ReactElement {
+  const uid = useAuthStore((s) => s.uid);
   const ikigai = useIkigaiStore((s) => s.ikigaiData);
   const status = useIkigaiStore((s) => s.status);
   const retry = useIkigaiStore((s) => s.fetchIkigai);
@@ -53,7 +55,16 @@ export default function DashboardPage({ userId, initial }: DashboardPageProps): 
     }
     return <DashboardSkeleton />;
   }
-  return <LoadedDashboard userId={userId} initial={initial} ikigai={ikigai} />;
+  return (
+    <>
+      {admin && uid === userId && (
+        <div className="mx-auto w-full max-w-6xl px-5 pt-4 text-right sm:px-8">
+          <ButtonLink href="/admin" variant="neutral" size="sm" prefetch={false}>Admin</ButtonLink>
+        </div>
+      )}
+      <LoadedDashboard userId={userId} initial={initial} ikigai={ikigai} />
+    </>
+  );
 }
 
 function LoadedDashboard({ userId, initial, ikigai }: DashboardPageProps & { ikigai: Ikigai }) {
@@ -88,10 +99,10 @@ function LoadedDashboard({ userId, initial, ikigai }: DashboardPageProps & { iki
         </>
       )}
       {coverImage && (
-        <details open={!selected} className="mt-4 border-t border-border">
-          <summary className="cursor-pointer py-4 font-medium text-primary">My card & sharing settings</summary>
+        <section className="mt-4 border-t border-border pt-6">
+          <h2 className="mb-5 font-display text-2xl font-semibold">My card &amp; publishing</h2>
           <CardDashboard userId={userId} initial={initial} coverImage={coverImage} ikigai={ikigai} />
-        </details>
+        </section>
       )}
     </div>
   );

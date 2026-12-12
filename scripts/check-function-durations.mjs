@@ -9,8 +9,8 @@ for (const [entry, route] of Object.entries(routes)) {
   if (route.startsWith("/_") || !(entry.endsWith("/page") || route.startsWith("/api/"))) continue;
 
   let minimum = 60;
-  if (route === "/api/media" || route === "/api/downloadImage") minimum = 120;
-  if (route === "/api/account" || /^\/generate-ikigai(?:\/|$)/.test(route)) minimum = 300;
+  if (["/api/media", "/api/downloadImage", "/api/admin/users/[uid]/cover"].includes(route)) minimum = 120;
+  if (["/api/account", "/api/admin/users"].includes(route) || /^\/generate-ikigai(?:\/|$)/.test(route)) minimum = 300;
   const duration = functions[route]?.maxDuration;
   assert.ok(duration >= minimum, `${route}: expected at least ${minimum}s, got ${duration ?? "host default"}`);
 }

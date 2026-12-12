@@ -1,11 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const { setDoc, viewer } = vi.hoisted(() => ({ setDoc: vi.fn(), viewer: { uid: null as string | null } }));
+const { setDoc, remove, commit, viewer } = vi.hoisted(() => ({
+  setDoc: vi.fn(), remove: vi.fn(), commit: vi.fn(), viewer: { uid: null as string | null },
+}));
 
 vi.mock("@/lib/auth/session-server", () => ({ getOptionalServerUid: async () => viewer.uid }));
 vi.mock("@/firebase/firebaseAdmin", () => {
-  const chain = { collection: () => chain, doc: () => chain, set: setDoc };
+  const batch = { update: setDoc, delete: remove, commit, get: () => ({ get: () => "generated/alice/card.png" }) };
+  const chain = {
+    doc: (path: string) => path,
+    batch: () => batch, runTransaction: (callback: (tx: typeof batch) => unknown) => callback(batch),
+  };
   return { adminDb: chain };
 });
 
@@ -16,7 +22,7 @@ const patch = (body: unknown) =>
 
 describe("PATCH /api/ikigai/sharing", () => {
   beforeEach(() => {
-    setDoc.mockReset();
+    vi.clearAllMocks();
     viewer.uid = null;
   });
 
@@ -44,6 +50,21 @@ describe("PATCH /api/ikigai/sharing", () => {
     viewer.uid = "alice";
     const res = await patch({ userId: "alice", sharable: true });
     expect(res.status).toBe(200);
-    expect(setDoc).toHaveBeenCalledWith({ ikigaiSharableUrl: true }, { merge: true });
+    expect(setDoc).toHaveBeenCalledWith("ikigaiUsers/alice/ikigai/main", { ikigaiSharableUrl: true });
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("will not publish a different card from the one reviewed", async () => {
+    viewer.uid = "alice";
+    expect((await patch({ userId: "alice", sharable: true, coverImage: "old" })).status).toBe(409);
+    expect(setDoc).not.toHaveBeenCalled();
+  });
+
+  it("unpublishes and withdraws gallery approval together", async () => {
+    viewer.uid = "alice";
+    expect((await patch({ userId: "alice", sharable: false })).status).toBe(200);
+    expect(setDoc).toHaveBeenCalledWith("ikigaiUsers/alice/ikigai/main", { ikigaiSharableUrl: false });
+    expect(remove).toHaveBeenCalledWith("_ikigaiGallery/alice");
+    expect(commit).toHaveBeenCalledOnce();
   });
 });

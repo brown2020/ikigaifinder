@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { adminDb } from "@/firebase/firebaseAdmin";
 import { getOptionalServerUid } from "@/lib/auth/session-server";
+import { mediaUrlForPath, savedCoverPath } from "@/utils/storageUrl";
 
 export const maxDuration = 60;
 
 const UpdateSharingSchema = z.object({
-  userId: z.string().min(1),
+  userId: z.string().min(1).max(128).regex(/^[^/]+$/),
   sharable: z.boolean(),
+  coverImage: z.string().max(4096).optional(),
 });
 
 export async function PATCH(request: NextRequest): Promise<NextResponse> {
@@ -30,13 +32,23 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const docRef = adminDb
-    .collection("ikigaiUsers")
-    .doc(userId)
-    .collection("ikigai")
-    .doc("main");
+  const docRef = adminDb.doc(`ikigaiUsers/${userId}/ikigai/main`);
 
-  await docRef.set({ ikigaiSharableUrl: sharable }, { merge: true });
+  if (sharable) {
+    const published = await adminDb.runTransaction(async (tx) => {
+      const stored = (await tx.get(docRef)).get("ikigaiCoverImage");
+      const path = savedCoverPath(userId, stored);
+      if (!path || (parsed.data.coverImage !== undefined && parsed.data.coverImage !== mediaUrlForPath(path))) return false;
+      tx.update(docRef, { ikigaiSharableUrl: true });
+      return true;
+    });
+    if (!published) return NextResponse.json({ error: "Refresh and review your saved card." }, { status: 409 });
+  } else {
+    const batch = adminDb.batch();
+    batch.update(docRef, { ikigaiSharableUrl: false });
+    batch.delete(adminDb.doc(`_ikigaiGallery/${userId}`));
+    await batch.commit();
+  }
 
   return NextResponse.json({ ok: true, ikigaiSharableUrl: sharable });
 }

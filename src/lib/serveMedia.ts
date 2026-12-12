@@ -10,7 +10,7 @@ import { objectPathFromStored } from "@/utils/storageUrl";
 const NO_STORE = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
 /** Serves one stored object to its owner, or to anyone when it is the public cover. */
-export async function serveStoredMedia(objectPath: string | null, download: boolean): Promise<NextResponse> {
+export async function serveStoredMedia(objectPath: string | null, download: boolean, generation?: string): Promise<NextResponse> {
   if (!objectPath) {
     return NextResponse.json({ error: "Image URL not allowed" }, { status: 403, headers: NO_STORE });
   }
@@ -33,7 +33,7 @@ export async function serveStoredMedia(objectPath: string | null, download: bool
   if (!allowed) {
     return NextResponse.json({ error: "Image URL not allowed" }, { status: 403, headers: NO_STORE });
   }
-  const read = await readStoredObject(objectPath);
+  const read = generation ? await readStoredObject(objectPath, undefined, generation) : await readStoredObject(objectPath);
   if (!read.ok) {
     return NextResponse.json({ error: read.error }, { status: read.status, headers: NO_STORE });
   }

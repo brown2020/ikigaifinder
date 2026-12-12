@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getOptionalServerUid } from "@/lib/auth/session-server";
+import { isAdmin } from "@/lib/auth/admin";
 import { getIkigaiSummary } from "@/lib/ikigaiServer";
 import DashboardPage from "./_components/dashboard-page";
 
@@ -11,5 +12,5 @@ export default async function Dashboard() {
   if (!uid) redirect("/login?redirect=/dashboard");
 
   const summary = await getIkigaiSummary(uid);
-  return <DashboardPage userId={uid} initial={summary} />;
+  return <DashboardPage userId={uid} initial={summary} admin={isAdmin(uid)} />;
 }

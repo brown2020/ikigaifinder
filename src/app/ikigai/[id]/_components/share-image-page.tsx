@@ -65,7 +65,7 @@ function OwnerPanel({ userId, imageUrl, sharable }: { userId: string; imageUrl: 
   const isPublic = changedSharable ?? sharable;
   return (
     <>
-      <Eyebrow>{isPublic ? "Your public page" : "Only you can see this"}</Eyebrow>
+      <Eyebrow>{isPublic ? "Your public page" : "Your private preview"}</Eyebrow>
       <h1 className="mt-3 font-display text-3xl font-semibold tracking-tight">This is how others see your card</h1>
       <SharePanel className="mt-8" userId={userId} coverImage={imageUrl} initialSharable={sharable} onSharableChange={setChangedSharable} />
     </>

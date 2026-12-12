@@ -35,6 +35,7 @@ describe("route matching", () => {
   it("treats configured protected segments as protected", () => {
     expect(isProtectedRoute("/dashboard")).toBe(true);
     expect(isProtectedRoute("/dashboard/anything")).toBe(true);
+    expect(isProtectedRoute("/admin")).toBe(true);
     expect(isProtectedRoute("/generate-ikigai")).toBe(true);
     expect(isProtectedRoute("/profile/edit")).toBe(true);
   });
@@ -42,6 +43,7 @@ describe("route matching", () => {
   it("treats public/marketing routes as not protected", () => {
     expect(isProtectedRoute("/")).toBe(false);
     expect(isProtectedRoute("/about")).toBe(false);
+    expect(isProtectedRoute("/gallery")).toBe(false);
     expect(isProtectedRoute("/ikigai/abc123")).toBe(false); // public share page
     expect(isProtectedRoute("/privacy-policy")).toBe(false);
     expect(isProtectedRoute("/ikigai-finder")).toBe(false); // guests can answer before signing up

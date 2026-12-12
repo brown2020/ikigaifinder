@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/api/", "/dashboard", "/generate-ikigai", "/profile", "/loginfinish", "/logout"],
+        disallow: ["/api/", "/admin", "/dashboard", "/generate-ikigai", "/profile", "/loginfinish", "/logout"],
       },
     ],
     sitemap: absoluteSiteUrl("/sitemap.xml"),

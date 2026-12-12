@@ -14,6 +14,7 @@ export const appNav: NavLink[] = [
 ];
 
 export const footerNav: { name: string; path: string }[] = [
+  { name: "Gallery", path: "/gallery" },
   { name: "About", path: "/about" },
   { name: "Support", path: "/support" },
   { name: "Privacy", path: "/privacy-policy" },

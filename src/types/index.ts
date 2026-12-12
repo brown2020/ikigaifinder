@@ -204,3 +204,46 @@ export interface IkigaiSummary {
   /** Personal map words, present only when the report matches the statement. */
   keywords: IkigaiReport["keywords"] | null;
 }
+
+export type GalleryStatus = "none" | "pending" | "featured";
+
+export interface GalleryCard {
+  uid: string;
+  name: string;
+  statement: string;
+  image: string;
+  version: string;
+  featured: boolean;
+}
+
+export interface AdminUser {
+  uid: string;
+  name: string;
+  email: string;
+  state: "Active" | "Disabled" | "Auth account missing";
+  signup: number | null;
+  login: number | null;
+  statementSaved: boolean;
+  imageSaved: boolean;
+  published: boolean;
+}
+
+export interface AdminUserDetail extends AdminUser {
+  emailVerified: boolean;
+  providers: string[];
+  title: string;
+  organization: string;
+  location: string;
+  contactEmail: string;
+  statement: string;
+  preview: string | null;
+}
+
+export interface AdminUserPage {
+  users: AdminUser[];
+  total: number;
+  matching: number;
+  next: string | null;
+  synced: number;
+  stale: boolean;
+}

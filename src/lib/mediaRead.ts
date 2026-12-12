@@ -11,17 +11,18 @@ export interface MediaBody {
 export type MediaReadResult = { ok: true; body: MediaBody } | { ok: false; status: number; error: string };
 
 interface ReadableFile {
-  getMetadata(): Promise<[{ size?: string | number; contentType?: string }]>;
+  getMetadata(): Promise<[{ size?: string | number; contentType?: string; generation?: string | number }, ...unknown[]]>;
   createReadStream(): AsyncIterable<Uint8Array> & { destroy?: () => void };
 }
 
 /** Downloads one object, refusing types and sizes the product does not serve. */
 export async function readStoredObject(
   objectPath: string,
-  bucket: { file(path: string): ReadableFile } = adminBucket as unknown as { file(path: string): ReadableFile }
+  bucket: { file(path: string, options?: { generation: string }): ReadableFile } = adminBucket,
+  generation?: string
 ): Promise<MediaReadResult> {
   const file = bucket.file(objectPath);
-  let metadata: { size?: string | number; contentType?: string };
+  let metadata: Awaited<ReturnType<ReadableFile["getMetadata"]>>[0];
   try {
     [metadata] = await file.getMetadata();
   } catch (error) {
@@ -36,7 +37,11 @@ export async function readStoredObject(
   if (Number.isFinite(declared) && declared > MAX_MEDIA_BYTES) {
     return { ok: false, status: 413, error: "Image file too large" };
   }
-  const stream = file.createReadStream();
+  // Never serve a replacement at a previously approved path, or allow arbitrary historical reads.
+  if (generation && (!metadata.generation || generation !== String(metadata.generation))) {
+    return { ok: false, status: 404, error: "Image not found" };
+  }
+  const stream = (generation ? bucket.file(objectPath, { generation }) : file).createReadStream();
   try {
     const bytes = await readBounded(stream, MAX_MEDIA_BYTES);
     if (!bytes) {

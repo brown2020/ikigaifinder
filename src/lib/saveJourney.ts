@@ -18,10 +18,7 @@ export async function saveJourney(expectedUid: string, changes: IkigaiUpdate) {
   if (parsed.data.ikigaiReport && fields.length !== 1) return "rejected";
   const ref = adminDb.doc(`ikigaiUsers/${session.uid}/ikigai/main`);
   const patch = { ...parsed.data, updatedAt: FieldValue.serverTimestamp() };
-  if (patch.answers) {
-    // Only the questionnaire can start a new journey.
-    await ref.set(patch, { mergeFields: Object.keys(patch) });
-  } else if (patch.ikigaiReport) {
+  if (patch.ikigaiReport) {
     const statement = patch.ikigaiReport.statement;
     const saved = await adminDb.runTransaction(async (tx) => {
       const snapshot = await tx.get(ref);
@@ -30,6 +27,14 @@ export async function saveJourney(expectedUid: string, changes: IkigaiUpdate) {
       return true;
     });
     if (!saved) return "rejected";
+  } else if ("ikigaiCoverImage" in patch || "ikigaiCardName" in patch || "ikigaiCardStatement" in patch) {
+    const batch = adminDb.batch();
+    batch.update(ref, patch);
+    batch.delete(adminDb.doc(`_ikigaiGallery/${session.uid}`));
+    await batch.commit();
+  } else if (patch.answers) {
+    // Only the questionnaire can start a new journey.
+    await ref.set(patch, { mergeFields: Object.keys(patch) });
   } else {
     await ref.update(patch);
   }
