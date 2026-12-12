@@ -1,9 +1,10 @@
 import Link from "next/link";
-import IkigaiDiagram from "@/components/ikigai/IkigaiDiagram";
+import PurposeMap from "@/components/ikigai/PurposeMap";
 import StartButton from "@/components/home/StartButton";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { IKIGAI_CIRCLES, IKIGAI_INTERSECTIONS } from "@/constants/ikigai";
 import { STEPPER_QUESTIONS_JSON } from "@/constants/questions";
+import { quickQuestions } from "@/utils/quickReflection";
 
 const colorOf = Object.fromEntries(IKIGAI_CIRCLES.map((c) => [c.id, c.color]));
 const labelOf = Object.fromEntries(IKIGAI_CIRCLES.map((c) => [c.id, c.label.toLowerCase()]));
@@ -11,7 +12,7 @@ const labelOf = Object.fromEntries(IKIGAI_CIRCLES.map((c) => [c.id, c.label.toLo
 const STEPS = [
   {
     title: "Reflect",
-    body: "Start with four quick questions, one per circle, and see ideas in about two minutes. Go deeper with all sixteen whenever you want sharper results.",
+    body: "Answer four questions and explore how your words connect on a personal purpose map. No account needed.",
   },
   {
     title: "Choose",
@@ -33,26 +34,25 @@ export default function HomePage(): React.ReactElement {
   return (
     <>
       <section className="relative overflow-hidden">
-        <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 pb-20 pt-14 sm:px-8 md:grid-cols-[1.1fr_1fr] md:pt-20 lg:pb-28">
-          <div className="animate-rise">
+        <div className="mx-auto grid w-full max-w-6xl items-center gap-y-5 px-5 pb-14 pt-8 text-center sm:px-8 md:grid-cols-[1.1fr_1fr] md:gap-x-12 md:pb-20 md:pt-20 md:text-left lg:pb-28">
+          <div className="animate-rise md:self-end">
             <Eyebrow>生き甲斐 · a reason for being</Eyebrow>
-            <h1 className="mt-5 font-display text-5xl font-semibold leading-[1.04] tracking-tight sm:text-6xl lg:text-7xl">
-              Find the work that feels like <em className="font-normal text-primary">you</em>.
+            <h1 className="mt-4 font-display text-[2.5rem] font-semibold leading-[1.04] tracking-tight sm:text-6xl lg:text-7xl">
+              Find what makes life feel like <em className="font-normal text-primary">yours</em>.
             </h1>
-            <p className="mt-6 max-w-xl text-lg text-muted-foreground sm:text-xl">
-              Ikigai is the Japanese idea that purpose lives where what you love, what you&apos;re good at, what the world needs, and what you can be paid for overlap. We&apos;ll help you put yours into words.
+          </div>
+          <PurposeMap className="mx-auto max-w-[min(33svh,320px)] animate-fade-in md:col-start-2 md:row-span-2 md:row-start-1 md:max-w-[500px]" />
+          <div className="animate-rise md:self-start">
+            <p className="mx-auto max-w-xl text-muted-foreground sm:text-xl">
+              Ikigai is a Japanese word for a reason to get up in the morning. Four questions turn everyday moments into a map of what matters to you.
             </p>
-            <div className="mt-9 flex flex-wrap items-center gap-4">
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-4 md:mt-9 md:justify-start">
               <StartButton />
               <Link href="/ikigai-finder?step=1" className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
                 Or take the full 10-minute reflection
               </Link>
             </div>
-            <p className="mt-6 text-sm text-muted-foreground">Free · first ideas in about 2 minutes · no sign-up to start</p>
-          </div>
-          <div className="relative mx-auto w-full max-w-[460px] animate-fade-in">
-            <div className="absolute inset-8 rounded-full bg-primary-soft blur-3xl" aria-hidden="true" />
-            <IkigaiDiagram className="relative animate-drift" showLabels />
+            <p className="mt-4 text-sm text-muted-foreground md:mt-6">Free · about 2 minutes · no sign-up for your map</p>
           </div>
         </div>
       </section>
@@ -66,16 +66,13 @@ export default function HomePage(): React.ReactElement {
             </h2>
           </div>
           <ul className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-            {IKIGAI_CIRCLES.map((circle) => {
-              const sample = STEPPER_QUESTIONS_JSON.find((s) => s.id === circle.stepId)?.questions[0]?.label;
-              return (
-                <li key={circle.id} className="bg-card p-6">
-                  <span className="block size-3 rounded-full" style={{ backgroundColor: circle.color }} aria-hidden="true" />
-                  <h3 className="mt-5 font-display text-xl font-semibold">{circle.label}</h3>
-                  {sample && <p className="mt-3 text-muted-foreground">&ldquo;{sample}&rdquo;</p>}
-                </li>
-              );
-            })}
+            {quickQuestions(STEPPER_QUESTIONS_JSON).map(({ circle, question }) => (
+              <li key={circle.id} className="bg-card p-6">
+                <span className="block size-3 rounded-full" style={{ backgroundColor: circle.color }} aria-hidden="true" />
+                <h3 className="mt-5 font-display text-xl font-semibold">{circle.label}</h3>
+                <p className="mt-3 text-muted-foreground">&ldquo;{question.label}&rdquo;</p>
+              </li>
+            ))}
           </ul>
           <dl className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {IKIGAI_INTERSECTIONS.map((x) => (

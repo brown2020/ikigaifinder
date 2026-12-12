@@ -42,12 +42,13 @@ Help a person move from "I don't know what my purpose is" to **a small set of co
 
 ### What the app currently does
 
-A working end-to-end flow exists: authenticate → questionnaire → streaming OpenAI generation of scored ikigai statements → select one → generate and store an AI cover image → toggle public sharing → share/download. Route protection, security headers, input validation/sanitization, and rate limiting are implemented.
+The quick path is reflection → personal purpose map → sign in for AI ideas → select a statement → insights → optional illustrated card and sharing. Route protection, security headers, input validation/sanitization, and rate limiting are implemented.
 
 ### Current feature inventory
 
 - **Auth:** Firebase email/password, Google, and email-link sign-in; httpOnly server **session cookie** minted at `POST /api/auth/session` and cleared at `DELETE`.
 - **Questionnaire:** four parts (one per circle) driven by `src/constants/questions.ts`, deep-linkable via `?step=1-4`, saved on every step.
+- **Quick reflection:** `/ikigai-finder/quick` shows one prompt at a time. A watercolor map fills with excerpts from the person's own words. After four answers, they can explore Passion, Mission, Vocation, and Profession as pairs of answers with imagination prompts, or edit any answer. This map works without an account or AI call and is separate from the report's generated keywords. Returning visitors resume at the first unfinished prompt or the completed map.
 - **Ikigai generation:** server action `src/lib/generateIkigai.ts` (`TEXT_MODEL` in `src/constants/ai.ts`, low reasoning effort) using structured output (Zod schema, `Output.array`), streamed per completed statement via `@ai-sdk/rsc`, with validation, sanitization, rate limiting, and an "avoid these" list so "Generate more" returns new angles. Users can steer with guidance and edit the chosen statement's wording.
 - **Selection & persistence:** chosen statement, answers, and guidance saved under `ikigaiUsers/{uid}/ikigai/main` (`src/services/ikigaiService.ts`).
 - **Image generation:** server action `src/lib/generateImage.ts` calls OpenAI image generation through the AI SDK (one attempt, no retries), uploads to Firebase Storage (`generated/{uid}/...`), returns a same-origin `/api/media` URL, and records a cover in history.
@@ -60,7 +61,7 @@ A working end-to-end flow exists: authenticate → questionnaire → streaming O
 
 ### Current user flows
 
-- **New user:** landing → sign-in modal → questionnaire → generate → select → image → (optional) share.
+- **New user:** landing → quick reflection and map (or full questionnaire) → sign in → generate → select → insights → optional card and sharing.
 - **Returning user:** dashboard → existing ikigai (answers/selection restored from Firestore via default-merge) → regenerate or re-illustrate.
 - **Visitor (unauthenticated):** opens a shared `/ikigai/[id]` page; protected routes redirect to `/` with a `redirect` query param.
 

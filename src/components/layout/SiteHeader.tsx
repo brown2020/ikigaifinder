@@ -16,10 +16,10 @@ export default function SiteHeader(): React.ReactElement {
 
   return (
     <header className="sticky top-[env(safe-area-inset-top,0px)] z-40 border-b border-border/70 bg-background/85 backdrop-blur supports-backdrop-filter:bg-background/70">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5 sm:px-8">
+      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 xs:gap-4 xs:px-5 sm:px-8">
         <Link href={uid ? "/dashboard" : "/"} className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <IkigaiLogo className="size-8 text-foreground" />
-          <span className="whitespace-nowrap font-display text-lg font-semibold tracking-tight">Ikigai Finder</span>
+          <span className="whitespace-nowrap font-display text-lg font-semibold tracking-tight max-[375px]:sr-only">Ikigai Finder</span>
         </Link>
 
         {uid ? (
@@ -51,9 +51,11 @@ export default function SiteHeader(): React.ReactElement {
             <Link href="/login" className="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground sm:px-4">
               Sign in
             </Link>
-            <ButtonLink href="/signup" size="sm">
-              Get started
-            </ButtonLink>
+            {pathname === "/" ? (
+              <ButtonLink href="/ikigai-finder/quick" size="sm">Get started</ButtonLink>
+            ) : (
+              <ButtonLink href="/signup" size="sm">Sign up</ButtonLink>
+            )}
           </div>
         )}
       </div>

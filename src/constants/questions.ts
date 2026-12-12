@@ -13,7 +13,7 @@ export const STEPPER_QUESTIONS_JSON: QuestionStep[] = [
     title: "What you love",
     description: "Start with what lights you up. Don't filter for usefulness yet.",
     questions: [
-      textQuestion("activities", "What activities make you feel most alive?", "Hosting dinners, long bike rides, fixing old radios…", [
+      textQuestion("activities", "When do you feel most like yourself?", "Cooking for friends, fixing old radios, walking by the sea…", [
         "Think of a recent day when time flew. What were you doing?",
         "What would you do on a free Saturday with no obligations?",
         "When do friends say you seem most like yourself?",
@@ -48,7 +48,7 @@ export const STEPPER_QUESTIONS_JSON: QuestionStep[] = [
         "What would a close friend say is your superpower?",
         "What do colleagues come to you for, even outside your role?",
       ]),
-      textQuestion("easy_tasks", "What feels easy to you but hard for others?", "Organizing chaos, spotting patterns in data…", [
+      textQuestion("easy_tasks", "What comes naturally to you?", "Putting people at ease, making a complicated idea simple…", [
         "What do you do quickly that others put off?",
         "Which tasks leave you thinking “that was fun”?",
         "Where do you notice mistakes others miss?",
@@ -70,7 +70,7 @@ export const STEPPER_QUESTIONS_JSON: QuestionStep[] = [
     title: "What the world needs",
     description: "Look outward. Which problems pull at you, near or far?",
     questions: [
-      textQuestion("problems_to_solve", "Which problems in the world do you care most about solving?", "Loneliness in older adults, food waste, access to education…", [
+      textQuestion("problems_to_solve", "What would you love to change for someone?", "Helping new neighbors feel less alone, making art accessible…", [
         "What news story makes you want to do something about it?",
         "What frustrates you when you see it done badly?",
         "Which problem have you lived through that others still face?",
@@ -98,7 +98,7 @@ export const STEPPER_QUESTIONS_JSON: QuestionStep[] = [
     description: "Finally, where does value meet demand? Include ideas you haven't tried.",
     button: "Find my ikigai",
     questions: [
-      textQuestion("marketable_skills", "Which of your skills or knowledge do people pay for?", "Project management, copywriting, clinical expertise…", [
+      textQuestion("marketable_skills", "What could someone pay you to do?", "Teaching a cooking class, repairing bikes, caring for animals…", [
         "What have people paid you for, including side gigs?",
         "Which parts of your job would you keep if you could drop the rest?",
         "What do job postings ask for that you already have?",
