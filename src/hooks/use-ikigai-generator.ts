@@ -65,8 +65,18 @@ export function useIkigaiGenerator(
       return latest;
     } catch (err) {
       if (run !== runRef.current) return null;
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
-      return latest.length > current.length ? latest : null;
+      const hasNewIdeas = latest.length > current.length;
+      // An interrupted RSC stream can surface a minified React error instead of the action's message.
+      if (hasNewIdeas) {
+        setError("We couldn’t finish all three futures. You can keep the ones below or try again.");
+      } else if (err instanceof Error && /^(You must be signed in|You're generating quickly|Your answers couldn't be read)/.test(err.message)) {
+        setError(err.message);
+      } else {
+        setError(refinement
+          ? "We couldn’t finish refining this future. Try again to use the same note."
+          : "We couldn’t finish creating your futures. Please try again.");
+      }
+      return hasNewIdeas ? latest : null;
     } finally {
       if (run === runRef.current) setIsGenerating(false);
     }

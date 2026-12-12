@@ -71,6 +71,8 @@ export async function generateIkigai(
   existing: string[] = [],
   refinement?: FutureRefinement
 ) {
+  // Leave time to close the stream before the page's 60s function deadline.
+  const deadline = AbortSignal.timeout(50_000);
   let uid: string;
   try {
     ({ uid } = await requireAuth());
@@ -119,6 +121,7 @@ export async function generateIkigai(
     try {
       const result = streamText({
         model: openai(TEXT_MODEL),
+        abortSignal: deadline,
         system: IKIGAI_SYSTEM_PROMPT,
         prompt,
         providerOptions: TEXT_PROVIDER_OPTIONS,
@@ -134,6 +137,7 @@ export async function generateIkigai(
         stream.update([...collected]);
         if (collected.length === FUTURES_PER_RUN) break;
       }
+      if (collected.length < FUTURES_PER_RUN) deadline.throwIfAborted();
       if (collected.length === 0) {
         throw new Error("No statements were generated");
       }

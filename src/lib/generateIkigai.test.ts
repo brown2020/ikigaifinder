@@ -136,6 +136,31 @@ describe("generateIkigai server action", () => {
     expect(result.updates.flat().every((item) => item.future?.thread === future.thread)).toBe(true);
   });
 
+  it("ends a timed-out stream before the host cutoff without losing completed futures or restarting", async () => {
+    requireAuth.mockResolvedValue({ uid: "slow-user" });
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    streamText.mockImplementation(({ abortSignal }) => ({
+      elementStream: (async function* () {
+        yield element;
+        controller.abort();
+        if (abortSignal.aborted) return;
+        yield element;
+      })(),
+    }));
+    try {
+      const result = await generateIkigai(questions) as unknown as StreamResult;
+      expect(timeout).toHaveBeenCalledWith(50_000);
+      expect(streamText).toHaveBeenCalledOnce();
+      expect(streamText.mock.calls[0][0].abortSignal).toBe(controller.signal);
+      expect(result.updates).toHaveLength(1);
+      expect(result.updates[0][0].future).toEqual(future);
+      expect(result.error?.message).toMatch(/try again/i);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   it("refines one specific future with a one-off note and streams three alternatives in one call", async () => {
     requireAuth.mockResolvedValue({ uid: "refine-user" });
     const source = {
