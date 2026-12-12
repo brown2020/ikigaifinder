@@ -9,7 +9,9 @@ import {
 } from "@/services/ikigaiService";
 import { clearGuestAnswers, countAnswered, loadGuestAnswers, saveGuestAnswers } from "@/utils/guestDraft";
 import { mergeAnswerEdits } from "@/utils/answers";
-import type { Ikigai, IkigaiUpdate, QuestionStep } from "@/types";
+import { saveNextStep } from "@/lib/saveNextStep";
+import type { NextStepSaveInput } from "@/lib/validation";
+import type { Ikigai, IkigaiUpdate, NextStepSaveError, QuestionStep } from "@/types";
 
 type LoadStatus = "idle" | "loading" | "ready" | "error";
 
@@ -29,6 +31,7 @@ interface IkigaiStore {
    * onto the latest saved answers, so another tab's edits to other questions survive.
    */
   updateIkigai: (data: IkigaiUpdate, options?: { quiet?: boolean; base?: QuestionStep[] }) => Promise<boolean>;
+  saveStep: (input: NextStepSaveInput) => Promise<NextStepSaveError | null>;
   resetIkigai: () => void;
 }
 
@@ -55,7 +58,7 @@ async function adoptGuestAnswers(uid: string, data: Ikigai): Promise<Ikigai> {
 }
 
 export const useIkigaiStore = create<IkigaiStore>()(
-  withDevtools("ikigai-store", (set) => ({
+  withDevtools("ikigai-store", (set, get) => ({
     ikigaiData: defaultIkigai,
     status: "idle",
     pendingSaves: 0,
@@ -80,6 +83,26 @@ export const useIkigaiStore = create<IkigaiStore>()(
     loadGuest: () => {
       const answers = withStoredAnswers(loadGuestAnswers() ?? undefined);
       set({ ikigaiData: { ...defaultIkigai, answers }, status: "ready", error: null }, false, "ikigai/loadGuest");
+    },
+
+    saveStep: async (input) => {
+      const uid = useAuthStore.getState().uid;
+      if (!uid) return "session";
+      set((s) => ({ pendingSaves: s.pendingSaves + 1 }), false, "ikigai/stepStart");
+      try {
+        const result = await saveNextStep(uid, input);
+        if (!isCurrentUser(uid)) return "session";
+        if (typeof result === "string") return result;
+        if (get().ikigaiData.ikigaiSelected?.ikigai !== input.statement) return "changed";
+        set((s) => ({ ikigaiData: { ...s.ikigaiData, ikigaiExperiment: result } }), false, "ikigai/stepSaved");
+        return null;
+      } catch {
+        return "unavailable";
+      } finally {
+        if (isCurrentUser(uid)) {
+          set((s) => ({ pendingSaves: Math.max(0, s.pendingSaves - 1) }), false, "ikigai/stepEnd");
+        }
+      }
     },
 
     updateIkigai: async (updateData, options) => {

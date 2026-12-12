@@ -60,6 +60,28 @@ export const generateReportSchema = z.object({
   statement: z.string().min(10).max(1000),
 });
 
+const stepAttemptSchema = z.strictObject({
+  stepIndex: z.int().min(0).max(2),
+  detail: z.string().trim().min(1).max(240),
+  feeling: z.enum(["Energized", "Curious", "Neutral", "Drained"]).nullable(),
+});
+
+export const nextStepSaveSchema = z.strictObject({
+  statement: z.string().min(1).max(1000),
+  revision: z.int().nonnegative(),
+  attempt: stepAttemptSchema,
+});
+
+const stepSchema = z.object({ title: z.string().max(80), detail: z.string().max(240) });
+export const reportStepsSchema = z.array(stepSchema).max(3);
+export const savedExperimentSchema = z.object({
+  statement: z.string(),
+  startedAt: z.string(),
+  revision: z.int().nonnegative().optional(),
+  steps: z.array(stepSchema.extend({ done: z.boolean() })).max(3),
+  attempts: z.array(stepAttemptSchema).max(20).optional(),
+});
+
 /**
  * Schema for image generation request
  */
@@ -145,6 +167,7 @@ export function sanitizeInput(input: string): string {
 // ============================================================================
 
 export type GenerateIkigaiInput = z.infer<typeof generateIkigaiSchema>;
+export type NextStepSaveInput = z.infer<typeof nextStepSaveSchema>;
 export type GenerateImageInput = z.infer<typeof generateImageSchema>;
 export type IkigaiDataInput = z.infer<typeof ikigaiDataSchema>;
 export type QuestionStepInput = z.infer<typeof questionStepSchema>;

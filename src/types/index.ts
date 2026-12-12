@@ -107,6 +107,8 @@ export interface IkigaiReport {
 export interface IkigaiExperiment {
   statement: string;
   startedAt: string;
+  /** Absent on older saves. Prevents a stale tab from replacing a newer commitment. */
+  revision?: number;
   steps: { title: string; detail: string; done: boolean }[];
   /** Older experiments only have steps. A null feeling marks the current commitment. */
   attempts?: {
@@ -115,6 +117,8 @@ export interface IkigaiExperiment {
     feeling: "Energized" | "Curious" | "Neutral" | "Drained" | null;
   }[];
 }
+
+export type NextStepSaveError = "session" | "changed" | "invalid" | "unavailable";
 
 /** A statement the person chose earlier and later replaced. Dates are ISO strings. */
 export interface IkigaiHistoryEntry extends IkigaiData {
@@ -147,7 +151,7 @@ export interface Ikigai {
   ikigaiSharableUrl?: boolean;
 }
 
-export type IkigaiUpdate = Partial<Omit<Ikigai, "id" | "createdAt" | "updatedAt" | "ikigaiSharableUrl">>;
+export type IkigaiUpdate = Partial<Omit<Ikigai, "id" | "createdAt" | "updatedAt" | "ikigaiSharableUrl" | "ikigaiExperiment">>;
 
 // ============================================================================
 // User & Profile Types

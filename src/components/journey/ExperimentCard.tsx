@@ -10,7 +10,15 @@ import { useIkigaiStore } from "@/zustand";
 import { trackJourney } from "@/firebase/analytics";
 import { hasCurrentReport } from "@/utils/journey";
 import { cn } from "@/utils/cn";
-import { nextStep, recordAttempt } from "@/utils/nextStep";
+import { nextStep } from "@/utils/nextStep";
+import type { NextStepSaveError } from "@/types";
+
+const SAVE_ERRORS: Record<NextStepSaveError, string> = {
+  session: "Please sign in again to save your next step.",
+  changed: "Your purpose or next step changed. Refresh the page to see the latest version.",
+  invalid: "Choose a step and describe it in 1 to 240 characters.",
+  unavailable: "We couldn’t confirm your save. Check your connection and try again.",
+};
 
 const FEELINGS = ["Energized", "Curious", "Neutral", "Drained"] as const;
 type Feeling = (typeof FEELINGS)[number];
@@ -39,37 +47,38 @@ export default function ExperimentCard({ className }: { className?: string }) {
 }
 
 function useStepEditor({ experiment, stepIndex, detail }: StepProps) {
-  const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
+  const saveStep = useIkigaiStore((s) => s.saveStep);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState<Feeling | "step" | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<NextStepSaveError | null>(null);
 
   const save = async (feeling: Feeling | null) => {
     if (saving) return;
     setSaving(feeling ?? "step");
-    setFailed(false);
+    setError(null);
     try {
-      const attempt = {
-        stepIndex: draft?.stepIndex ?? stepIndex,
-        detail: draft?.detail.trim() ?? detail,
-        feeling,
-      };
-      const ok = await updateIkigai({ ikigaiExperiment: recordAttempt(experiment, attempt) });
-      if (!ok) return setFailed(true);
+      const failure = await saveStep({
+        statement: experiment.statement,
+        revision: experiment.revision ?? 0,
+        attempt: {
+          stepIndex: draft?.stepIndex ?? stepIndex,
+          detail: draft?.detail.trim() ?? detail,
+          feeling,
+        },
+      });
+      if (failure) return setError(failure);
       setDraft(null);
       void trackJourney(feeling ? "reflection_logged" : "experiment_started");
-    } catch {
-      setFailed(true);
     } finally {
       setSaving(null);
     }
   };
 
   const toggle = () => {
-    setFailed(false);
+    setError(null);
     setDraft(draft ? null : { stepIndex, detail });
   };
-  return { draft, setDraft, failed, saving, save, toggle };
+  return { draft, setDraft, error, saving, save, toggle };
 }
 
 function StepSummary({ experiment, stepIndex, detail, committed, response }: StepProps) {
@@ -94,7 +103,7 @@ function StepSummary({ experiment, stepIndex, detail, committed, response }: Ste
 function Step(props: StepProps) {
   const { experiment, stepIndex, detail, committed } = props;
   const { steps } = experiment;
-  const { draft, setDraft, failed, saving, save, toggle } = useStepEditor(props);
+  const { draft, setDraft, error, saving, save, toggle } = useStepEditor(props);
   const checkIn = committed && !draft;
 
   return (
@@ -141,9 +150,9 @@ function Step(props: StepProps) {
           {draft ? "Cancel" : steps.length > 1 ? "Edit or switch" : "Edit step"}
         </Button>
       </div>
-      {failed && (
+      {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">
-          We couldn’t save that. Please try again.
+          {SAVE_ERRORS[error]}
         </p>
       )}
     </>

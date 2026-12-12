@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { saveNextStep } from "@/lib/saveNextStep";
 import { defaultIkigai } from "@/services/ikigaiService";
 import { useAuthStore } from "./useAuthStore";
 import { selectIsSaving, useIkigaiStore } from "./useIkigaiStore";
@@ -9,6 +10,7 @@ const { setDoc, getDoc, updatedAt } = vi.hoisted(() => ({
   updatedAt: { seconds: 123, nanoseconds: 0 },
 }));
 
+vi.mock("@/lib/saveNextStep", () => ({ saveNextStep: vi.fn() }));
 vi.mock("@/firebase/firebaseClient", () => ({
   loadFirestore: async () => ({
     db: {},
@@ -19,8 +21,16 @@ vi.mock("@/firebase/firebaseClient", () => ({
   }),
 }));
 
-const { updateIkigai, resetIkigai } = useIkigaiStore.getState();
+const { updateIkigai, resetIkigai, saveStep } = useIkigaiStore.getState();
 const path = "ikigaiUsers/alex/ikigai/main";
+const statement = "I help people learn to code.";
+const selection = { ikigai: statement, Passion: 80, Profession: 90, Mission: 75, Vocation: 95, OverallCompatibility: 85 };
+const attempt = { stepIndex: 0, detail: "Contact a mentor.", feeling: null };
+const input = { statement, revision: 0, attempt };
+const experiment = {
+  statement, revision: 1, startedAt: "2026-12-01", attempts: [attempt],
+  steps: [{ title: "Get advice", detail: attempt.detail, done: false }],
+};
 
 describe("ikigai saves", () => {
   beforeEach(() => {
@@ -35,7 +45,7 @@ describe("ikigai saves", () => {
     useIkigaiStore.setState({
       ikigaiData: { ...defaultIkigai, ikigaiCoverImage: "cover", ikigaiSharableUrl: true },
     });
-    const changes = { id: "stale", ikigaiOptions: [], ikigaiSelected: null, ikigaiSharableUrl: false };
+    const changes = { id: "stale", ikigaiOptions: [], ikigaiSelected: null, ikigaiSharableUrl: false, ikigaiExperiment: experiment };
     expect(await updateIkigai(changes)).toBe(true);
     expect(setDoc).toHaveBeenCalledWith(
       path, { ikigaiOptions: [], ikigaiSelected: null, updatedAt }, { merge: true }
@@ -43,6 +53,31 @@ describe("ikigai saves", () => {
     expect(useIkigaiStore.getState().ikigaiData).toMatchObject({
       ikigaiCoverImage: "cover", ikigaiSharableUrl: true,
     });
+  });
+
+  it("shows only acknowledged steps and never repeats the write through the client SDK", async () => {
+    useIkigaiStore.setState({ ikigaiData: { ...defaultIkigai, ikigaiSelected: selection } });
+    vi.mocked(saveNextStep).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(experiment);
+    expect(await saveStep(input)).toBe("unavailable");
+    expect(useIkigaiStore.getState().ikigaiData.ikigaiExperiment).toBeUndefined();
+    expect(await saveStep(input)).toBeNull();
+    expect(saveNextStep).toHaveBeenCalledWith("alex", input);
+    expect(useIkigaiStore.getState().ikigaiData.ikigaiExperiment).toEqual(experiment);
+    expect(selectIsSaving(useIkigaiStore.getState())).toBe(false);
+    expect(setDoc).not.toHaveBeenCalled();
+  });
+
+  it("ignores a late step save after switching accounts", async () => {
+    useIkigaiStore.setState({ ikigaiData: { ...defaultIkigai, ikigaiSelected: selection } });
+    const write = Promise.withResolvers<typeof experiment>();
+    vi.mocked(saveNextStep).mockReturnValueOnce(write.promise);
+    const saving = saveStep(input);
+    expect(selectIsSaving(useIkigaiStore.getState())).toBe(true);
+    useAuthStore.setState({ uid: "sam" });
+    resetIkigai();
+    write.resolve(experiment);
+    expect(await saving).toBe("session");
+    expect(useIkigaiStore.getState().ikigaiData).toEqual(defaultIkigai);
   });
 
   it("adopts a guest draft without rewriting the account's other progress", async () => {

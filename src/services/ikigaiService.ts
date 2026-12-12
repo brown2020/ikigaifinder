@@ -68,10 +68,11 @@ export async function updateIkigaiData(uid: string, changes: IkigaiUpdate): Prom
 
   const { db, doc, setDoc, Timestamp } = await loadFirestore();
   const patch: Partial<Ikigai> = { ...changes, updatedAt: Timestamp.now() };
-  // A spread object can carry extra fields, including the server-owned sharing flag.
+  // A spread object can carry extra fields managed by separate server writes.
   delete patch.id;
   delete patch.createdAt;
   delete patch.ikigaiSharableUrl;
+  delete patch.ikigaiExperiment;
   if (changes.answers) patch.answers = withStoredAnswers(changes.answers);
 
   try {

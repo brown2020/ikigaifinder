@@ -64,10 +64,11 @@ export function recordAttempt(experiment: IkigaiExperiment, attempt: Attempt): I
   return {
     statement: experiment.statement,
     startedAt: experiment.startedAt || new Date().toISOString(),
+    revision: (experiment.revision ?? 0) + 1,
     steps: experiment.steps.map((step, index) =>
       index === attempt.stepIndex && attempt.feeling ? { ...step, done: true } : step
     ),
-    // Firestore merges nested maps, but replaces arrays. Never carry an old pending step forward.
+    // Keep completed reflections and at most one pending step.
     attempts: [...previous, attempt].slice(-20),
   };
 }
