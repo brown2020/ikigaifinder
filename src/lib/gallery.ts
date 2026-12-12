@@ -27,7 +27,10 @@ export function savedCard(uid: string, snapshot: DocumentSnapshot) {
   const name = typeof data.ikigaiCardName === "string" ? usablePersonName(data.ikigaiCardName) : "";
   const fingerprint = cardFingerprint(path, name, statement);
   const file = cardFileInfo(path, Math.floor(snapshot.updateTime?.toMillis() ?? 0));
-  return { uid, path, name, statement, fingerprint, ...file, published: data.ikigaiSharableUrl === true, updated: snapshot.updateTime };
+  return {
+    uid, path, name, statement, fingerprint, ...file, published: data.ikigaiSharableUrl === true,
+    updated: snapshot.updateTime, needsTranscription: typeof data.ikigaiCardStatement !== "string" || !data.ikigaiCardStatement || !statement,
+  };
 }
 
 type SavedCard = NonNullable<ReturnType<typeof savedCard>>;
@@ -59,7 +62,10 @@ export function versionOf(card: SavedCard, generation: string) {
 
 export function renderInput(card: SavedCard): CardRenderInput {
   const { uid, name, statement, savedAt, published, isCurrent } = card;
-  return { uid, name, statement, savedAt, published, isCurrent, revision: versionOf(card, "") };
+  return {
+    uid, name, statement, savedAt, published, isCurrent, revision: versionOf(card, ""),
+    ...(card.needsTranscription && { needsTranscription: true }),
+  };
 }
 
 const pinnedImage = (path: string, generation: string) => `${mediaUrlForPath(path)}&generation=${generation}`;

@@ -219,6 +219,7 @@ export interface CardRenderInput {
   uid: string;
   revision: string;
   statement: string;
+  needsTranscription?: boolean;
   name: string;
   savedAt: number;
   published: boolean;

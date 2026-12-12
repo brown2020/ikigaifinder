@@ -269,3 +269,52 @@ it("restricts OCR to the admin and the requested revision without writing the re
   await doc.update({ ikigaiCardName: "Changed" });
   expect((await request()).status).toBe(409);
 });
+
+it.each([
+  { layout: "panel", published: true, statement: "" },
+  { layout: "gradient", published: false, statement: "Keep this statement." },
+])("recovers $layout artwork automatically when the selected background is newer", async ({ layout, published, statement }) => {
+  const history = adminDb.doc(`ikigaiProfiles/${uid}/covers/${layout}`);
+  const savedAt = Date.now();
+  const path = `${prefix}${layout === "panel" ? new Date(savedAt).toISOString() : savedAt}.png`;
+  const newer = `${prefix}draft-${layout}.png`;
+  const overlay = layout === "panel"
+    ? '<rect x="110" y="340" width="860" height="400" fill="black" opacity=".5"/>'
+    : `<defs><linearGradient id="shade" x2="0" y2="1">
+        <stop offset="0" stop-color="#14100e" stop-opacity=".15"/>
+        <stop offset=".45" stop-color="#14100e" stop-opacity=".35"/>
+        <stop offset="1" stop-color="#14100e" stop-opacity=".78"/>
+      </linearGradient></defs><rect width="1080" height="1080" fill="url(#shade)"/>`;
+  const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080">${overlay}</svg>`);
+  const cardPng = await sharp(png).composite([{ input: svg }]).png().toBuffer();
+  await adminBucket.file(path).save(cardPng, { resumable: false, contentType: "image/png" });
+  await adminBucket.file(newer).save(await sharp(png).negate().png().toBuffer(), { resumable: false, contentType: "image/png" });
+  await doc.update({ ikigaiImage: newer, ikigaiCoverImage: path, ikigaiCardStatement: statement, ikigaiSharableUrl: published });
+  await history.set({ timestamp: new Date(savedAt - 1), downloadUrl: background });
+  try {
+    expect(Boolean((await plan()).needsTranscription)).toBe(!statement);
+    expect((await prepare()).status).toBe(409);
+    const preview = await prepare("auto");
+    expect(preview.status).toBe(200);
+    expect(preview.headers.get("x-card-history")).toBe(layout);
+    expect(Buffer.from(await preview.arrayBuffer())).toEqual(png);
+    expect((await doc.get()).get("ikigaiCoverImage")).toBe(path);
+    expect((await recover(preview, "history", statement || "Recovered wording.")).status).toBe(204);
+    expect((await doc.get()).data()).toMatchObject({
+      ikigaiImage: newer, ikigaiSharableUrl: published, ikigaiCardStatement: statement || "Recovered wording.",
+      ikigaiSelected: { ikigai: "A later choice" },
+    });
+  } finally {
+    await history.delete();
+  }
+});
+
+it("marks the forest as a replacement when no safe match exists and never switches sources at save", async () => {
+  await doc.update({ ikigaiImage: "unavailable" });
+  const preview = await prepare("auto");
+  expect(preview.status).toBe(204);
+  expect(preview.headers.get("x-card-fallback")).toBe("forest");
+  expect((await recover(preview, "auto")).status).toBe(400);
+  expect((await recover(preview, "saved")).status).toBe(409);
+  expect((await recover(preview, "forest")).status).toBe(204);
+});

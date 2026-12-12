@@ -63,8 +63,9 @@ export async function renderCard(input: CardRenderInput, signal: AbortSignal, ar
   if (input.isCurrent) return null;
   const statement = displayStatement(input.statement);
   if (!statement) throw new Error("Missing statement. Recover it in Re-render card.");
+  const requested = artwork === "saved" ? "auto" : artwork;
   const response = await fetch(endpoint(input.uid), {
-    headers: { "X-Card-Revision": input.revision, ...(artwork && { "X-Card-Background": artwork }) },
+    headers: { "X-Card-Revision": input.revision, ...(requested && { "X-Card-Background": requested }) },
     cache: "no-store", signal,
   });
   if (response.headers.get("X-Card-Current") === "1") return null;
@@ -73,7 +74,9 @@ export async function renderCard(input: CardRenderInput, signal: AbortSignal, ar
   if (!version) throw new Error("Missing image version");
   const generation = response.headers.get("X-Original-Generation");
   const historyId = response.headers.get("X-Card-History") ?? undefined;
-  const recovery: CardRecovery | undefined = artwork ? { statement, artwork, historyId } : undefined;
+  const fallback = response.headers.get("X-Card-Fallback") === "forest";
+  const resolved = historyId ? "history" : fallback ? "forest" : artwork;
+  const recovery: CardRecovery | undefined = resolved ? { statement, artwork: resolved, historyId } : undefined;
   const background = response.status === 204 ? await fetch(DEFAULT_COVER, { signal }) : response;
   await check(background);
   const url = URL.createObjectURL(await background.blob());
@@ -81,7 +84,7 @@ export async function renderCard(input: CardRenderInput, signal: AbortSignal, ar
     const canvas = await capture({ ...input, statement }, url);
     const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!png || canvas.width !== 1080 || canvas.height !== 1080) throw new Error("Invalid render");
-    return { canvas, png, version, recovery, generation };
+    return { canvas, png, version, recovery, generation, fallback };
   } finally {
     URL.revokeObjectURL(url);
   }

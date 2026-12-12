@@ -18,7 +18,7 @@ const target = z.object({ uid: z.string().regex(/^[a-zA-Z0-9]{1,128}$/), version
 export async function GET(request: Request, { params }: Context) {
   if (!(await adminSession())) return failure(403);
   const input = target.safeParse({ uid: (await params).uid, version: request.headers.get("x-card-revision") });
-  const artwork = cardArtworkSchema.nullable().safeParse(request.headers.get("x-card-background"));
+  const artwork = cardArtworkSchema.or(z.literal("auto")).nullable().safeParse(request.headers.get("x-card-background"));
   if (!input.success || !artwork.success) return failure(400);
   try {
     const render = await prepareRender(input.data.uid, input.data.version, artwork.data ?? undefined);
@@ -27,6 +27,7 @@ export async function GET(request: Request, { params }: Context) {
     const responseHeaders = {
       ...headers, "X-Card-Version": render.version, "X-Original-Generation": render.previous,
       ...(render.historyId && { "X-Card-History": render.historyId }),
+      ...("fallback" in render && { "X-Card-Fallback": "forest" }),
     };
     if (!render.background) return new Response(null, { status: 204, headers: responseHeaders });
     const media = await readStoredObject(render.background, undefined, render.generation);

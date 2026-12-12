@@ -20,7 +20,8 @@ export default function SingleCardRender({ card, onUpdated, onBusy }: Props) {
   const [open, setOpen] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [phase, setPhase] = useState<Action>();
-  const [statement, setStatement] = useState(card.statement);
+  const initialText = card.needsTranscription ? "" : card.statement;
+  const [statement, setStatement] = useState(initialText);
   const [artwork, setArtwork] = useState<CardArtwork>("saved");
   const [preview, setPreview] = useState<Preview>();
   const [loaded, setLoaded] = useState("");
@@ -35,7 +36,7 @@ export default function SingleCardRender({ card, onUpdated, onBusy }: Props) {
     dialog.current?.close();
     setOpen(false);
     setPhase(undefined);
-    setStatement(card.statement);
+    setStatement(initialText);
     setArtwork("saved");
     setPreview(undefined);
     setError("");
@@ -53,22 +54,23 @@ export default function SingleCardRender({ card, onUpdated, onBusy }: Props) {
     try {
       const { readStatement, renderCard, saveRender } = await import("./renderCard");
       if (signal.aborted) return;
-      if (action === "reading") {
-        const text = await readStatement(card, signal);
-        if (!signal.aborted) {
-          setStatement(text);
-          setPreview(undefined);
-        }
-        return;
-      }
       let saved = false;
       if (action === "saving") {
-        if (!preview || loaded !== original) return;
+        if (!preview || preview.fallback || loaded !== original) return;
         saved = await saveRender(card.uid, preview, signal);
       } else {
-        const image = await renderCard({ ...card, statement }, signal, artwork);
+        let text = statement;
+        if (action === "reading") {
+          text = await readStatement(card, signal);
+          if (signal.aborted) return;
+          setStatement(text);
+          setPreview(undefined);
+          setPhase("rendering");
+        }
+        const image = await renderCard({ ...card, statement: text }, signal, artwork);
         if (image) {
           if (!signal.aborted) {
+            if (image.recovery?.artwork === "history") setArtwork("history");
             setPreview(image);
             dialog.current?.scrollTo({ top: 0 });
           }
@@ -103,7 +105,7 @@ export default function SingleCardRender({ card, onUpdated, onBusy }: Props) {
         setOpen(true);
         onBusy?.(true);
         dialog.current?.showModal();
-        void run(card.statement ? "rendering" : "reading");
+        void run(initialText ? "rendering" : "reading");
       }}>Re-render card</Button>
       <dialog ref={dialog} aria-labelledby={title} onCancel={(event) => {
         event.preventDefault();
@@ -123,7 +125,7 @@ export default function SingleCardRender({ card, onUpdated, onBusy }: Props) {
               <Button size="sm" variant="secondary" onClick={() => run("reading")}>Read text from image</Button>
               {card.statement && statement !== card.statement && (
                 <Button size="sm" variant="ghost" onClick={() => { setStatement(card.statement); setPreview(undefined); setError(""); }}>
-                  Restore saved text
+                  {card.needsTranscription ? "Use current choice" : "Restore saved text"}
                 </Button>
               )}
             </div>
@@ -132,7 +134,7 @@ export default function SingleCardRender({ card, onUpdated, onBusy }: Props) {
               Background
               <select className={`${fieldClasses} mt-1 h-11`} value={artwork}
                 onChange={(event) => { setArtwork(event.target.value as CardArtwork); setPreview(undefined); setError(""); }}>
-                <option value="saved">Saved background</option>
+                <option value="saved">Automatic · saved or matching artwork</option>
                 <option value="history">Match original from history</option>
                 <option value="forest">Original forest</option>
               </select>
@@ -141,8 +143,12 @@ export default function SingleCardRender({ card, onUpdated, onBusy }: Props) {
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <p className="text-sm font-medium">{card.published ? "Saving updates the public page immediately." : "This card will stay private."} The user’s current choice won’t change.</p>
           <div className="sticky -bottom-4 flex flex-wrap items-center gap-2 bg-card py-2 sm:-bottom-6">
-            <RenderAction phase={phase} artwork={artwork} hasPreview={!!preview} run={run}
-              disabled={preview ? loaded !== original : !displayStatement(statement)} />
+            <RenderAction phase={phase} artwork={artwork} preview={preview} run={run}
+              disabled={preview ? loaded !== original : !displayStatement(statement)}
+              acceptForest={(image) => {
+                setArtwork("forest");
+                setPreview({ ...image, fallback: false });
+              }} />
             <Button variant="ghost" disabled={phase === "saving"} onClick={close}>Cancel</Button>
           </div>
         </div>}
@@ -172,24 +178,36 @@ function Comparison({ original, onLoad, preview, phase }: {
             {phase === "rendering" ? "Preparing preview…" : "Check the statement and background, then preview."}
           </div>
         )}
+        {preview?.fallback && (
+          <p role="status" className="mt-2 rounded-xl bg-muted p-3 text-sm">
+            No earlier match found. The forest is a replacement, not the original. Accept it below or cancel to keep the original.
+          </p>
+        )}
+        {preview?.recovery?.artwork === "history" && (
+          <p role="status" className="mt-2 text-sm text-success">Matched earlier artwork. Compare it with the original before saving.</p>
+        )}
       </figure>
     </div>
   );
 }
 
-function RenderAction({ phase, artwork, hasPreview, disabled, run }: {
-  phase?: Action; artwork: CardArtwork; hasPreview: boolean; disabled: boolean; run: (action: Action) => void;
+function RenderAction({ phase, artwork, preview, disabled, run, acceptForest }: {
+  phase?: Action; artwork: CardArtwork; preview?: Preview; disabled: boolean;
+  run: (action: Action) => void; acceptForest: (image: Preview) => void;
 }) {
   if (phase) return (
     <span role="status" className="flex items-center gap-2 text-sm">
       <Loader2 className="size-5 animate-spin" aria-hidden="true" />
       {phase === "reading" ? "Reading text…" : phase === "saving" ? "Saving card…" :
-        artwork === "history" ? "Matching artwork…" : "Rendering preview…"}
+        artwork === "forest" ? "Rendering preview…" : "Checking artwork…"}
     </span>
   );
+  if (preview?.fallback) return (
+    <Button disabled={disabled} variant="neutral" onClick={() => acceptForest(preview)}>Use forest instead</Button>
+  );
   return (
-    <Button disabled={disabled} onClick={() => run(hasPreview ? "saving" : "rendering")}>
-      {hasPreview ? "Save this card" : "Preview card"}
+    <Button disabled={disabled} onClick={() => run(preview ? "saving" : "rendering")}>
+      {preview ? "Save this card" : "Preview card"}
     </Button>
   );
 }

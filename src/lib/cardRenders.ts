@@ -29,47 +29,43 @@ export async function originalCard(uid: string, revision: string) {
   return { doc, card };
 }
 
-async function renderSource(uid: string, doc: DocumentSnapshot, artwork?: CardArtwork, historyId?: string) {
+async function renderSource(uid: string, doc: DocumentSnapshot, request?: CardArtwork | "auto", historyId?: string) {
   const card = savedCard(uid, doc);
   if (card?.isCurrent) return "current" as const;
   if (!card) return { error: "Card no longer available. Refresh the list." };
-  if (!artwork && (!card.statement || !doc.get("ikigaiCardStatement"))) {
+  if (!request && card.needsTranscription) {
     return { error: "No original statement on file. Check the wording in Re-render card." };
   }
   const cover = await imageInfo(card.path);
   if (!cover) return { error: "Original card image is missing or unsupported." };
   const raw = doc.get("ikigaiImage");
-  let background = savedCoverPath(uid, raw);
-  let art: Awaited<ReturnType<typeof imageInfo>> = null;
-  if (artwork === "history") {
-    if (historyId) {
-      background = await historicalPath(card, historyId);
-    } else {
-      const match = await findHistoricalArt(card, cover.generation);
-      if (!match) return { error: "No close match in the last 12 backgrounds before this card. Check the forest option or cancel." };
-      background = match.path;
-      historyId = match.id;
-      art = match.art;
+
+  // Bind the preview to the actual source, never to an automatic search repeated at save time.
+  const resolved = (artwork?: CardArtwork, background: string | null = null, generation?: string, id?: string) => ({
+    card, background, generation, previous: cover.generation, historyId: id,
+    version: versionOf(card, JSON.stringify([cover.generation, artwork, id, background, generation])),
+  });
+
+  if (request === "forest") return resolved("forest");
+  if (request !== "history" || historyId) {
+    const artwork = request === "auto" ? "saved" : request;
+    if (!historyId && (!raw || raw === DEFAULT_COVER)) return resolved(artwork);
+    const path = historyId ? await historicalPath(card, historyId) : savedCoverPath(uid, raw);
+    const art = path && path !== card.path ? await imageInfo(path) : null;
+    if (path && art && art.created <= card.savedAt) return resolved(artwork, path, art.generation, historyId);
+    if (request !== "auto") {
+      return { error: art ? "Background is newer than the card. Try matching the original artwork."
+        : "Background file missing or unsupported. Try matching the artwork." };
     }
-    if (!background) return { error: "The matched background is no longer available." };
-  } else if (artwork === "forest") {
-    background = null;
-  } else if (raw && raw !== DEFAULT_COVER && !background) {
-    return { error: "Saved background unavailable. Try matching the artwork or choose the forest." };
   }
-  if (background === card.path) return { error: "The saved background already contains text. Try matching the artwork." };
-  if (background) {
-    art ??= await imageInfo(background);
-    if (!art) return { error: "Background file missing or unsupported. Try matching the artwork." };
-    if (!(art.created <= card.savedAt)) return { error: "Background is newer than the card. Try matching the original artwork." };
-  }
-  return {
-    card, background, generation: art?.generation, previous: cover.generation, historyId,
-    version: versionOf(card, JSON.stringify([cover.generation, artwork, historyId, background, art?.generation])),
-  };
+
+  const match = await findHistoricalArt(card, cover.generation);
+  if (match) return resolved("history", match.path, match.art.generation, match.id);
+  if (request === "auto") return { ...resolved("forest"), fallback: true };
+  return { error: "No close match in the last 12 backgrounds before this card. Check the forest option or cancel." };
 }
 
-export async function prepareRender(uid: string, revision: string, artwork?: CardArtwork) {
+export async function prepareRender(uid: string, revision: string, artwork?: CardArtwork | "auto") {
   const original = await originalCard(uid, revision);
   if (original === "current") return original;
   if (!original) return { error: "Card changed. Refresh before previewing." };
