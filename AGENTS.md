@@ -193,12 +193,13 @@ npm run lint && npm run build
 
 ## Git workflow expectations (main and dev)
 
-- **`main`** is the stable production branch. **Never push to `main`** and never open PRs as part of autonomous runs.
-- **`dev`** is the autonomous working branch. All changes are committed directly to `dev` and pushed to `origin/dev`.
-- Do **not** create feature branches.
-- Before working: `git fetch origin`, checkout `dev`, fast-forward `git pull` `origin/dev`, and inspect the working tree. If there are pre-existing uncommitted changes you did not create, document them and stop unless they are clearly safe to preserve.
-- Before committing: re-pull `origin/dev`, integrate any remote changes safely, and re-run validation.
-- Use clear, conventional commit messages (e.g. `feat:`, `fix:`, `docs:`, `chore:`).
+**Commit directly to `dev` → test that commit → promote to `main` only with Steve Brown’s explicit approval.** No pull requests. No feature branches.
+
+1. Start on `dev`. Inspect the working tree, fetch `origin/dev` and pull with `--ff-only`. Stop if pre-existing changes cannot be safely preserved.
+2. Re-pull `origin/dev` before committing. Commit directly to `dev` with a clear conventional message (e.g. `feat:`, `fix:`, `docs:`).
+3. Test the exact commit using the validation commands above. Push the tested commit to `origin/dev`.
+4. **After every push to `dev`, send Steve a clickable [latest dev preview](https://ikigaifinder-git-dev-ignitechannel.vercel.app/) link** with the commit and test results. Verify the preview serves that commit or flag a pending or failed deployment.
+5. Wait for Steve’s explicit approval before promoting to production. Passing tests or CI is not approval. Only fast-forward `main` to the approved, tested `dev` commit. If `dev` changes, retest and obtain fresh approval.
 
 ## Definition of done
 
@@ -210,7 +211,7 @@ A change is done when all of the following hold:
 4. Server/client boundaries, route protection, and Firebase rules remain consistent.
 5. No secrets, generated files, or unrelated files were committed by mistake.
 6. Relevant docs (`spec.md`, `README.md`, this file) are updated when behavior or structure changes.
-7. The change is committed to `dev` and pushed to `origin/dev`.
+7. The tested commit is on `origin/dev` and Steve has the latest dev preview link and test results. Production promotion is a separate, explicitly approved step.
 
 ## Rules for autonomous Codex runs
 
@@ -221,7 +222,7 @@ A change is done when all of the following hold:
 - Do not modify generated files unless the source change requires regeneration.
 - Keep diffs minimal and reviewable; preserve existing patterns and file layout.
 - Update `spec.md`'s roadmap/current-state when you ship a roadmap item.
-- Always end a run by validating, committing to `dev`, and pushing `origin/dev`.
+- For changes, follow the Git workflow above through the dev preview handoff.
 
 ## Stop conditions
 
@@ -229,7 +230,7 @@ Stop and report instead of guessing when:
 
 - Pre-existing uncommitted changes are present that you did not create and cannot clearly preserve safely.
 - `npm run lint` or `npm run build` fails for reasons unrelated to your change and you cannot fix it within the change's scope.
-- A change would require pushing to `main`, opening a PR, force-pushing, or rewriting history.
+- A promotion lacks Steve’s explicit approval for the tested commit or cannot fast-forward `main`. Never open a PR, create a feature branch, force-push, or rewrite history.
 - A task needs secrets, external accounts, or manual/interactive steps you cannot perform non-interactively.
 - A change would alter `firestore.rules`/`storage.rules`, auth, or billing-affecting AI usage in a way whose impact you cannot verify.
 - The scope is larger than one focused PR-sized change — split it and do the first slice only.
