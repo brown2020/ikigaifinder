@@ -43,6 +43,24 @@ describe("generateImage server action", () => {
     expect(save.mock.calls[0][1]).toMatchObject({ contentType: "image/jpeg" });
   });
 
+  it("returns a timeout without retrying the provider or uploading a cover", async () => {
+    const controller = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    providerImage.mockImplementationOnce(async ({ abortSignal }) => {
+      controller.abort();
+      abortSignal.throwIfAborted();
+    });
+    try {
+      expect(await generateImage(prompt)).toEqual({ error: "Image generation timed out. Please try again." });
+      expect(timeout).toHaveBeenCalledWith(240_000);
+      expect(providerImage).toHaveBeenCalledOnce();
+      expect(providerImage.mock.calls[0][0].abortSignal).toBe(controller.signal);
+      expect(save).not.toHaveBeenCalled();
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   it("maps provider rate limits to a friendly message without storing anything", async () => {
     providerImage.mockRejectedValue(new APICallError({ message: "slow down", url: "https://api.openai.com", requestBodyValues: {}, statusCode: 429 }));
     expect(await generateImage(prompt)).toEqual({ error: "Image generation service is busy. Please try again in a moment.", rateLimited: true });

@@ -3,6 +3,7 @@ import { serveStoredMedia } from "@/lib/serveMedia";
 import { parseObjectPath } from "@/utils/storageUrl";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 /** GET /api/media?object=generated/{uid}/{file} */
 export async function GET(request: NextRequest) {

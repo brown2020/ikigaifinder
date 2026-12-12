@@ -2,7 +2,7 @@
 
 import { generateText, Output } from "ai";
 import { openai } from "@ai-sdk/openai";
-import { TEXT_MODEL, TEXT_PROVIDER_OPTIONS } from "@/constants/ai";
+import { GENERATION_TIMEOUT_MS, TEXT_MODEL, TEXT_PROVIDER_OPTIONS } from "@/constants/ai";
 import { z } from "zod";
 import { IKIGAI_REPORT_PROMPT } from "@/constants/systemPrompt";
 import { requireAuth } from "@/lib/auth/session-server";
@@ -56,6 +56,7 @@ export async function generateIkigaiReport(
   questions: QuestionSection[],
   statement: string
 ): Promise<ReportResult> {
+  const deadline = AbortSignal.timeout(GENERATION_TIMEOUT_MS);
   let uid: string;
   try {
     ({ uid } = await requireAuth());
@@ -85,6 +86,7 @@ export async function generateIkigaiReport(
   try {
     const { output } = await generateText({
       model: openai(TEXT_MODEL),
+      abortSignal: deadline,
       system: IKIGAI_REPORT_PROMPT,
       prompt: `Questionnaire answers:\n${JSON.stringify(sections, null, 2)}\n\nChosen statement: ${chosen}`,
       providerOptions: TEXT_PROVIDER_OPTIONS,
@@ -92,7 +94,11 @@ export async function generateIkigaiReport(
     });
     return { report: tidy(output, parsed.data.statement) };
   } catch (error) {
-    console.error("Ikigai report generation failed:", error);
+    if (deadline.aborted) {
+      console.error("Ikigai report generation failed: timeout");
+      return { error: "Writing your report timed out. Please try again." };
+    }
+    console.error("Ikigai report generation failed:", error instanceof Error ? error.name : "Unknown error");
     return { error: "We couldn't write your report just now. Please try again." };
   }
 }

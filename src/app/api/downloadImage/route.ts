@@ -3,6 +3,7 @@ import { serveStoredMedia } from "@/lib/serveMedia";
 import { objectPathFromStored } from "@/utils/storageUrl";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 /**
  * GET /api/downloadImage?url=

@@ -80,7 +80,7 @@ The quick path is **Discover → Imagine → Choose → Live it**. Visitors star
 - **OpenAI** image generation (`gpt-image-2.5-flare`) via the AI SDK — card backgrounds (same `OPENAI_API_KEY`).
 - **Firebase** — Auth, Firestore, Storage (client Web SDK + Admin SDK).
 - **Firebase Analytics** — after cookie consent, `isSupported` and `getAnalytics` use the measurement id already on the Firebase web config (`NEXT_PUBLIC_FIREBASE_MEASUREMENTID`, live property `G-42WK03G34Y`). Each client route change, including the query string, logs `page_view`. The automatic first hit is disabled so App Router navigations are not counted twice.
-- **Deployment target:** Vercel (recommended); any Next.js 16 host works. **[inferred from README + config]**
+- **Function limits on Vercel:** `/generate-ikigai` and its children share a 300-second limit. Futures, refinements, reports and images use a 240-second AI deadline from action entry to leave time for uploads and stream cleanup. Account deletion gets 300 seconds (330 seconds on the client), media reads and downloads 120 seconds, and other pages and APIs 60 seconds. CI checks the built route limits with `node scripts/check-function-durations.mjs`.
 
 ### Current architecture summary
 

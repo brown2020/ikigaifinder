@@ -10,3 +10,6 @@ export const TEXT_PROVIDER_OPTIONS = {
 } as const;
 
 export const IMAGE_MODEL = "gpt-image-2.5-flare";
+
+// Start at action entry, reserving the last minute of the 300s route for upload or stream cleanup.
+export const GENERATION_TIMEOUT_MS = 240_000;

@@ -40,6 +40,8 @@ jobs:
           NEXT_PUBLIC_FIREBASE_MEASUREMENTID: ${{ secrets.NEXT_PUBLIC_FIREBASE_MEASUREMENTID }}
         # Soft-skip Firebase client init when secrets are unset — do not re-inline values.
         run: npm run build
+      - name: Verify built function durations
+        run: node scripts/check-function-durations.mjs
 
   # Firestore and Storage security rules against the local emulators (demo project, no secrets).
   rules:

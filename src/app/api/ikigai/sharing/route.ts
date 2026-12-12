@@ -3,6 +3,8 @@ import { z } from "zod";
 import { adminDb } from "@/firebase/firebaseAdmin";
 import { getOptionalServerUid } from "@/lib/auth/session-server";
 
+export const maxDuration = 60;
+
 const UpdateSharingSchema = z.object({
   userId: z.string().min(1),
   sharable: z.boolean(),

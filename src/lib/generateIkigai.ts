@@ -3,7 +3,7 @@
 import { createStreamableValue } from "@ai-sdk/rsc";
 import { Output, streamText } from "ai";
 import { openai } from "@ai-sdk/openai";
-import { TEXT_MODEL, TEXT_PROVIDER_OPTIONS } from "@/constants/ai";
+import { GENERATION_TIMEOUT_MS, TEXT_MODEL, TEXT_PROVIDER_OPTIONS } from "@/constants/ai";
 import { z } from "zod";
 import { IKIGAI_SYSTEM_PROMPT } from "@/constants/systemPrompt";
 import { requireAuth } from "@/lib/auth/session-server";
@@ -71,8 +71,7 @@ export async function generateIkigai(
   existing: string[] = [],
   refinement?: FutureRefinement
 ) {
-  // Leave time to close the stream before the page's 60s function deadline.
-  const deadline = AbortSignal.timeout(50_000);
+  const deadline = AbortSignal.timeout(GENERATION_TIMEOUT_MS);
   let uid: string;
   try {
     ({ uid } = await requireAuth());
@@ -144,7 +143,7 @@ export async function generateIkigai(
       stream.done();
     } catch (error) {
       // Provider errors may include the submitted note and questionnaire.
-      console.error("Ikigai generation failed:", error instanceof Error ? error.name : "Unknown error");
+      console.error("Ikigai generation failed:", deadline.aborted ? "timeout" : error instanceof Error ? error.name : "Unknown error");
       stream.error(new Error("We couldn't generate ideas just now. Please try again."));
     }
   })();

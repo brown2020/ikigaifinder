@@ -4,11 +4,10 @@ What is next after the product described in [`spec.md`](./spec.md). Shipped mile
 
 ## Next
 
-1. **Cover long image generations on the host plan.** `generateImage` waits up to 120 seconds for the provider and does not set `maxDuration`. Next.js uses the platform default, which depends on the Vercel plan. Confirm the production function can outlive that wait, and set `maxDuration` only if the plan allows it.
-2. **Decide what to do with covers minted before media URLs.** New images are served from `/api/media`. Signed URLs already issued stay valid until the object is deleted or the signing key is rotated. Rotation is a Steve decision; this repo does not rotate keys.
-3. **Engines field for Node 24.** CI and Vercel already run Node 24, and `@firebase/*` declares `node: >=24.12.0`. This repo still has no `engines` field, so a Node 22 install only warns `EBADENGINE`. Add `engines` when we want that warning to become a hard refusal.
-4. **TypeScript 7 when the compiler API exists.** ESLint is on ^10.14.0. TypeScript stays on 6.0.3 because 7.0.2 has no compiler API `typescript-eslint` can use; the parser throws and lint crashes.
-5. **Browser coverage for sign-in, the nonce CSP, and image upload.** Unit tests cover redirects, session clearing, media authorization, and names. A signed-in browser pass still needs Firebase credentials that are not in this environment.
+1. **Decide what to do with covers minted before media URLs.** New images are served from `/api/media`. Signed URLs already issued stay valid until the object is deleted or the signing key is rotated. Rotation is a Steve decision; this repo does not rotate keys.
+2. **Engines field for Node 24.** CI and Vercel already run Node 24, and `@firebase/*` declares `node: >=24.12.0`. This repo still has no `engines` field, so a Node 22 install only warns `EBADENGINE`. Add `engines` when we want that warning to become a hard refusal.
+3. **TypeScript 7 when the compiler API exists.** ESLint is on ^10.14.0. TypeScript stays on 6.0.3 because 7.0.2 has no compiler API `typescript-eslint` can use; the parser throws and lint crashes.
+4. **Browser coverage for sign-in, the nonce CSP, and image upload.** Unit tests cover redirects, session clearing, media authorization, and names. A signed-in browser pass still needs Firebase credentials that are not in this environment.
 
 ## Known limits
 

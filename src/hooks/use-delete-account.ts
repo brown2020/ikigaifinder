@@ -8,6 +8,7 @@ import { clearGuestAnswers } from "@/utils/guestDraft";
 const SIGN_IN_AGAIN = "For your security, please sign out, sign in again, and then delete your account.";
 const OFFLINE = "We couldn't reach Ikigai Finder. Check your connection and try again.";
 const GENERIC = "We couldn't delete your account. Please try again.";
+const TIMED_OUT = "We couldn't confirm whether your account was deleted. If you can still sign in, try deleting it again.";
 
 /** A failure whose message is safe to show as-is. */
 class DeleteAccountError extends Error {}
@@ -30,12 +31,15 @@ async function requestAccountDeletion(): Promise<void> {
     response = await fetch("/api/account", {
       method: "DELETE",
       headers: { Authorization: `Bearer ${idToken}` },
-      signal: AbortSignal.timeout(90_000),
+      // Allow the full five-minute /api/account cleanup plus network overhead.
+      signal: AbortSignal.timeout(330_000),
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") throw new DeleteAccountError(TIMED_OUT);
     throw new DeleteAccountError(OFFLINE);
   }
 
+  if (response.status === 504) throw new DeleteAccountError(TIMED_OUT);
   if (response.status === 401) throw new DeleteAccountError(SIGN_IN_AGAIN);
   if (!response.ok) {
     const failure = (await response.json().catch(() => null)) as { error?: unknown } | null;

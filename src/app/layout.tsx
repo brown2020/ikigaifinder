@@ -9,6 +9,9 @@ import JsonLd from "@/components/seo/JsonLd";
 import { absoluteSiteUrl, siteUrl } from "@/utils/siteUrl";
 import "./globals.css";
 
+// Page requests and their server actions, including Firestore saves. API handlers set their own limits.
+export const maxDuration = 60;
+
 const fraunces = Fraunces({
   subsets: ["latin"],
   variable: "--font-fraunces",

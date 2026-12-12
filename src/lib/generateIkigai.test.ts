@@ -150,7 +150,7 @@ describe("generateIkigai server action", () => {
     }));
     try {
       const result = await generateIkigai(questions) as unknown as StreamResult;
-      expect(timeout).toHaveBeenCalledWith(50_000);
+      expect(timeout).toHaveBeenCalledWith(240_000);
       expect(streamText).toHaveBeenCalledOnce();
       expect(streamText.mock.calls[0][0].abortSignal).toBe(controller.signal);
       expect(result.updates).toHaveLength(1);

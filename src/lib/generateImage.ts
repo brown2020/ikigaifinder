@@ -4,7 +4,7 @@ import { openai } from "@ai-sdk/openai";
 import { APICallError, generateImage as generateProviderImage } from "ai";
 import { adminBucket } from "@/firebase/firebaseAdmin";
 import { requireAuth } from "@/lib/auth/session-server";
-import { IMAGE_MODEL } from "@/constants/ai";
+import { GENERATION_TIMEOUT_MS, IMAGE_MODEL } from "@/constants/ai";
 import { rateLimitImageGen } from "./rateLimit";
 import { generateImageSchema, sanitizeInput } from "./validation";
 import { containsRestrictedContent } from "@/utils/platform";
@@ -19,8 +19,6 @@ interface ImageGenerationResult {
 
 /** Maximum prompt length after sanitization */
 const MAX_PROMPT_LENGTH = 1000;
-
-const PROVIDER_TIMEOUT_MS = 120_000;
 
 /** Maps provider failures to safe messages; provider errors can echo request details and are never forwarded. */
 function providerErrorMessage(error: unknown, timedOut: boolean): ImageGenerationResult {
@@ -42,6 +40,7 @@ function providerErrorMessage(error: unknown, timedOut: boolean): ImageGeneratio
 export async function generateImage(
   prompt: string
 ): Promise<ImageGenerationResult> {
+  const signal = AbortSignal.timeout(GENERATION_TIMEOUT_MS);
   let uid: string;
   try {
     ({ uid } = await requireAuth());
@@ -76,7 +75,6 @@ export async function generateImage(
     return { error: "Image generation service not configured" };
   }
 
-  const signal = AbortSignal.timeout(PROVIDER_TIMEOUT_MS);
   let image: Uint8Array;
   try {
     const result = await generateProviderImage({

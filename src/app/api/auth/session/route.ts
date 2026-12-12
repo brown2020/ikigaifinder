@@ -7,6 +7,8 @@ import {
   setSessionCookie,
 } from "@/lib/auth/session";
 
+export const maxDuration = 60;
+
 const CreateSessionSchema = z.object({
   idToken: z.string().min(1),
 });

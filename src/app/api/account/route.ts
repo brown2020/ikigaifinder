@@ -5,7 +5,7 @@ import { AccountDeletionError, deleteAccountData } from "@/lib/accountDeletion";
 
 export const dynamic = "force-dynamic";
 // Accounts with long cover histories need many recursive deletes.
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
