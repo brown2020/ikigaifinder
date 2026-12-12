@@ -1,7 +1,7 @@
 import { getCookieConsentValue } from "react-cookie-consent";
 
-/** Cookie written by the existing banner when the visitor accepts. */
-export const COOKIE_CONSENT_NAME = "ikigai-cookie-consent";
+// The old “Got it” acknowledgment was not an explicit analytics choice.
+export const COOKIE_CONSENT_NAME = "ikigai-analytics-consent";
 
 const listeners = new Set<() => void>();
 
@@ -12,7 +12,7 @@ export function subscribeAnalyticsConsent(onChange: () => void): () => void {
   };
 }
 
-/** Call from the banner's onAccept, after the consent cookie is stored. */
+/** Notify subscribers after the banner stores either choice. */
 export function notifyAnalyticsConsent(): void {
   for (const listener of listeners) listener();
 }

@@ -141,19 +141,19 @@
   }
 
   @media (width < 40rem) {
-    html:has(.consent-banner) { scroll-padding-bottom: 6rem; }
+    html:has(.consent-banner) { scroll-padding-bottom: 11rem; }
     html:has([data-mobile-nav]) { scroll-padding-bottom: 4.5rem; }
     html:has([data-bottom-bar]) { scroll-padding-bottom: 5.5rem; }
-    html:has([data-mobile-nav]):has(.consent-banner) { scroll-padding-bottom: 9.5rem; }
-    html:has([data-bottom-bar]):has(.consent-banner) { scroll-padding-bottom: 10.5rem; }
+    html:has([data-mobile-nav]):has(.consent-banner) { scroll-padding-bottom: 14.5rem; }
+    html:has([data-bottom-bar]):has(.consent-banner) { scroll-padding-bottom: 15.5rem; }
     html:has([data-mobile-nav]):has([data-bottom-bar]) { scroll-padding-bottom: 9rem; }
-    html:has([data-mobile-nav]):has([data-bottom-bar]):has(.consent-banner) { scroll-padding-bottom: 14.5rem; }
+    html:has([data-mobile-nav]):has([data-bottom-bar]):has(.consent-banner) { scroll-padding-bottom: 19.5rem; }
   }
 
   @media (width >= 40rem) {
-    html:has(.consent-banner) { scroll-padding-bottom: 6.5rem; }
+    html:has(.consent-banner) { scroll-padding-bottom: 8rem; }
     html:has([data-bottom-bar="always"]) { scroll-padding-bottom: 5.5rem; }
-    html:has([data-bottom-bar="always"]):has(.consent-banner) { scroll-padding-bottom: 11rem; }
+    html:has([data-bottom-bar="always"]):has(.consent-banner) { scroll-padding-bottom: 12.5rem; }
   }
 }
 

@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { Toaster } from "react-hot-toast";
 import CookieConsent from "react-cookie-consent";
 import { AnalyticsPageViews } from "@/components/analytics/AnalyticsPageViews";
@@ -20,6 +21,7 @@ const AuthModal = dynamic(() => import("@/components/auth/AuthModal"), {
 });
 
 const noopSubscribe = () => () => {};
+const consentButton = "rounded-full border border-border-strong px-3 py-2 font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring";
 
 function AuthBootstrap(): null {
   useAuthToken();
@@ -45,18 +47,25 @@ export function ClientProvider({
       {!isRNWebView && (
         <div role="region" aria-label="Cookie consent">
           <CookieConsent
-            buttonText="Got it"
-            ariaAcceptLabel="Got it, accept cookies"
+            buttonText="Accept"
+            ariaAcceptLabel="Accept analytics cookies"
+            enableDeclineButton
+            declineButtonText="Decline"
+            ariaDeclineLabel="Decline analytics cookies"
             cookieName={COOKIE_CONSENT_NAME}
             onAccept={notifyAnalyticsConsent}
+            onDecline={notifyAnalyticsConsent}
             expires={365}
             disableStyles
             location="none"
-            containerClasses="consent-banner fixed inset-x-3 z-50 mx-auto flex max-w-xl items-center justify-between gap-4 rounded-2xl border border-border bg-card px-5 py-4 text-sm text-foreground shadow-lg"
-            buttonClasses="shrink-0 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+            containerClasses="consent-banner fixed inset-x-3 z-50 mx-auto flex max-w-xl flex-col gap-3 rounded-2xl border border-border bg-card p-4 text-sm text-foreground shadow-lg sm:flex-row sm:items-center"
+            buttonWrapperClasses="flex shrink-0 justify-end gap-2"
+            buttonClasses={consentButton}
+            declineButtonClasses={consentButton}
             contentClasses="text-muted-foreground"
           >
-            We use cookies to keep you signed in and improve the experience.
+            We use cookies for sign-in. May we also use Google Analytics to measure how people use the app?{" "}
+            <Link href="/privacy-policy#cookies" className="text-primary underline">Privacy choices</Link>
           </CookieConsent>
         </div>
       )}

@@ -75,6 +75,16 @@ describe("Firebase Analytics", () => {
     expect(mocks.initializeAnalytics).not.toHaveBeenCalled();
   });
 
+  it.each([undefined, "false"])("does not treat a legacy acknowledgment as analytics consent (choice: %s)", async (choice) => {
+    mocks.getCookieConsentValue.mockImplementation((name) => name === "ikigai-cookie-consent" ? "true" : choice);
+    const { startAnalytics, trackJourney } = await loadAnalyticsModule();
+    await expect(startAnalytics()).resolves.toBeNull();
+    await trackJourney("reflection_started");
+    expect(mocks.getCookieConsentValue).toHaveBeenCalledWith("ikigai-analytics-consent");
+    expect(mocks.initializeAnalytics).not.toHaveBeenCalled();
+    expect(mocks.logEvent).not.toHaveBeenCalled();
+  });
+
   it("initializes with isSupported and getAnalytics after consent, without an automatic page view", async () => {
     mocks.getCookieConsentValue.mockReturnValue("true");
     const { startAnalytics } = await loadAnalyticsModule();
