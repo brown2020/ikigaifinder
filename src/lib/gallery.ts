@@ -4,7 +4,8 @@ import type { DocumentData, DocumentSnapshot } from "firebase-admin/firestore";
 import { adminBucket, adminDb } from "@/firebase/firebaseAdmin";
 import { galleryOwners } from "@/lib/adminDirectory";
 import { allowedImageType, MAX_MEDIA_BYTES } from "@/lib/mediaBytes";
-import type { AdminGalleryCard, GalleryCard, GalleryFilter } from "@/types";
+import type { AdminGalleryCard, CardRenderInput, GalleryCard, GalleryFilter } from "@/types";
+import { cardFileInfo } from "@/utils/cardFile";
 import { displayStatement, shownStatement } from "@/utils/ikigaiList";
 import { usablePersonName } from "@/utils/personName";
 import { mediaUrlForPath, savedCoverPath } from "@/utils/storageUrl";
@@ -25,11 +26,8 @@ export function savedCard(uid: string, snapshot: DocumentSnapshot) {
   const statement = text.length <= 2000 ? text : "";
   const name = typeof data.ikigaiCardName === "string" ? usablePersonName(data.ikigaiCardName) : "";
   const fingerprint = cardFingerprint(path, name, statement);
-  // Older exports used ISO dates in the filename. Journey updates can be much newer than the card.
-  const file = path.split("/").at(-1)?.replace(/\.png$/, "") ?? "";
-  const timestamp = /^\d{13}(?:-[a-f0-9-]{36})?$/.test(file) ? Number(file.slice(0, 13)) : /^\d{4}-\d{2}-\d{2}T/.test(file) ? Date.parse(file) : 0;
-  const savedAt = timestamp > 0 && timestamp < 1e13 ? timestamp : Math.floor(snapshot.updateTime?.toMillis() ?? 0);
-  return { uid, path, name, statement, fingerprint, savedAt, published: data.ikigaiSharableUrl === true, updated: snapshot.updateTime };
+  const file = cardFileInfo(path, Math.floor(snapshot.updateTime?.toMillis() ?? 0));
+  return { uid, path, name, statement, fingerprint, ...file, published: data.ikigaiSharableUrl === true, updated: snapshot.updateTime };
 }
 
 type SavedCard = NonNullable<ReturnType<typeof savedCard>>;
@@ -57,6 +55,11 @@ export function matchesApproval(card: SavedCard, entry?: DocumentData) {
 
 export function versionOf(card: SavedCard, generation: string) {
   return hash([card.fingerprint, generation, card.updated?.seconds, card.updated?.nanoseconds]);
+}
+
+export function renderInput(card: SavedCard): CardRenderInput {
+  const { uid, name, statement, savedAt, published, isCurrent } = card;
+  return { uid, name, statement, savedAt, published, isCurrent, revision: versionOf(card, "") };
 }
 
 const pinnedImage = (path: string, generation: string) => `${mediaUrlForPath(path)}&generation=${generation}`;
@@ -171,7 +174,7 @@ export async function adminGalleryPage(filter: GalleryFilter, qualified: boolean
     })),
   ]);
   const cards: AdminGalleryCard[] = rows.map(({ card, issues, featured }, i) => ({
-    uid: card.uid, name: card.name, statement: card.statement, published: card.published,
+    ...renderInput(card),
     featured, issues, ...owners[i], ...previews[i],
   }));
   return { cards, page, pages, matching: matching.length, total: inventory.length, published, featured };

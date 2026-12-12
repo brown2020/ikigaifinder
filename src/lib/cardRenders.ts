@@ -4,23 +4,24 @@ import type { DocumentSnapshot } from "firebase-admin/firestore";
 import { DEFAULT_COVER } from "@/constants/ikigai";
 import { adminBucket, adminDb } from "@/firebase/firebaseAdmin";
 import {
-  approval, cardFingerprint, fields, imageInfo, matchesApproval, savedCard, savedCards, source, versionOf,
+  approval, cardFingerprint, fields, imageInfo, matchesApproval, renderInput, savedCard, savedCards, source, versionOf,
 } from "@/lib/gallery";
-import type { CardRenderInput } from "@/types";
+import { cardFileName } from "@/utils/cardFile";
 import { mediaUrlForPath, savedCoverPath } from "@/utils/storageUrl";
 
 const renderFields = [...fields, "ikigaiImage"];
 
 /** Freeze the entire run before the first write, independent of curation filters and page order. */
-export async function cardRenderPlan(): Promise<CardRenderInput[]> {
-  return (await savedCards()).map(({ card }) => ({
-    uid: card.uid, revision: versionOf(card, ""), statement: card.statement, name: card.name,
-    savedAt: card.savedAt, published: card.published,
-  })).sort((a, b) => b.savedAt - a.savedAt);
+export async function cardRenderPlan() {
+  const saved = await savedCards();
+  const pending = saved.filter(({ card }) => !card.isCurrent).map(({ card }) => renderInput(card))
+    .sort((a, b) => b.savedAt - a.savedAt);
+  return { pending, current: saved.length - pending.length };
 }
 
 async function renderSource(uid: string, doc: DocumentSnapshot) {
   const card = savedCard(uid, doc);
+  if (card?.isCurrent) return "current" as const;
   if (!card?.statement) return null;
   const raw = doc.get("ikigaiImage");
   const background = savedCoverPath(uid, raw);
@@ -37,14 +38,16 @@ async function renderSource(uid: string, doc: DocumentSnapshot) {
 export async function prepareRender(uid: string, revision: string) {
   const [doc] = await adminDb.getAll(source(uid), { fieldMask: renderFields });
   const input = await renderSource(uid, doc);
+  if (input === "current") return input;
   return input && versionOf(input.card, "") === revision ? input : null;
 }
 
 export async function replaceRender(uid: string, version: string, png: Buffer) {
   const [doc] = await adminDb.getAll(source(uid), { fieldMask: renderFields });
   const initial = await renderSource(uid, doc);
+  if (initial === "current") return initial;
   if (!initial || initial.version !== version) return false;
-  const path = `generated/${uid}/${String(initial.card.savedAt).padStart(13, "0")}-${randomUUID()}.png`;
+  const path = `generated/${uid}/${cardFileName(initial.card.savedAt, randomUUID())}`;
   const file = adminBucket.file(path);
   await file.save(png, {
     resumable: false, preconditionOpts: { ifGenerationMatch: 0 },
@@ -60,6 +63,7 @@ export async function replaceRender(uid: string, version: string, png: Buffer) {
       fieldMask: [...renderFields, "featured", "submitted", "generation", "fingerprint"],
     });
     const live = await renderSource(uid, latest);
+    if (live === "current") return live;
     if (!live || live.version !== version) return false;
     const { card } = live;
     tx.update(latest.ref, { ikigaiCoverImage: mediaUrlForPath(path) });
@@ -71,6 +75,6 @@ export async function replaceRender(uid: string, version: string, png: Buffer) {
     return true;
   });
   // A thrown commit may actually have succeeded. Only discard a definitely unused upload.
-  if (!saved) await file.delete({ ifGenerationMatch: replacement.generation }).catch(() => undefined);
+  if (saved !== true) await file.delete({ ifGenerationMatch: replacement.generation }).catch(() => undefined);
   return saved;
 }

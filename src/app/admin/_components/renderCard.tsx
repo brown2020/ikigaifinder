@@ -42,10 +42,12 @@ async function capture(input: CardRenderInput, imageUrl: string) {
 }
 
 export async function renderCard(input: CardRenderInput, signal: AbortSignal) {
+  if (input.isCurrent) return null;
   if (!input.statement) throw new Error("Missing statement");
   const response = await fetch(endpoint(input.uid), {
     headers: { "X-Card-Revision": input.revision }, cache: "no-store", signal,
   });
+  if (response.headers.get("X-Card-Current") === "1") return null;
   check(response);
   const version = response.headers.get("X-Card-Version");
   if (!version) throw new Error("Missing image version");
@@ -62,10 +64,14 @@ export async function renderCard(input: CardRenderInput, signal: AbortSignal) {
   }
 }
 
-export async function saveRender(uid: string, { png, version }: Awaited<ReturnType<typeof renderCard>>, signal: AbortSignal) {
+export type Preview = NonNullable<Awaited<ReturnType<typeof renderCard>>>;
+
+export async function saveRender(uid: string, { png, version }: Preview, signal: AbortSignal) {
   const response = await fetch(endpoint(uid), {
     method: "POST", headers: { "X-Card-Version": version, "Content-Type": "image/png" }, body: png, signal,
   });
+  if (response.headers.get("X-Card-Current") === "1") return false;
   check(response);
   if (response.status !== 204) throw new Error("Could not confirm save");
+  return true;
 }

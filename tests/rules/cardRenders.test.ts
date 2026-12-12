@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/admin/users/[uid]/render/route";
 import { adminBucket, adminDb } from "@/firebase/firebaseAdmin";
 import { cardRenderPlan } from "@/lib/cardRenders";
-import { galleryPage, reviewCard, savedCard, versionOf } from "@/lib/gallery";
+import { adminGalleryPage, galleryPage, reviewCard, savedCard, versionOf } from "@/lib/gallery";
 import { savedCoverPath } from "@/utils/storageUrl";
 
 const viewer = vi.hoisted(() => ({ uid: "admin" }));
@@ -18,6 +18,7 @@ vi.mock("@/firebase/firebaseAdmin", async () => {
   const app = initializeApp({ projectId, storageBucket: `${projectId}.appspot.com` }, "render-test");
   return {
     adminDb: new Firestore({ projectId, host: "127.0.0.1:8085", ssl: false }),
+    adminAuth: { getUsers: async () => ({ users: [] }) },
     adminBucket: getStorage(app).bucket(),
   };
 });
@@ -55,7 +56,7 @@ afterAll(async () => {
 });
 
 async function plan() {
-  return (await cardRenderPlan()).find((item) => item.uid === uid)!;
+  return (await cardRenderPlan()).pending.find((item) => item.uid === uid)!;
 }
 
 async function prepare() {
@@ -76,7 +77,7 @@ it("previews anonymously titled cards and carries only the current gallery appro
   expect(await reviewCard(uid, versionOf(card, String(info.generation)), true)).toBe(true);
   const featured = (await entry.get()).get("featured");
   expect(await plan()).toEqual({
-    uid, name: "", statement: "Keep this statement.", published: true, revision: expect.any(String), savedAt: card.savedAt,
+    uid, name: "", statement: "Keep this statement.", published: true, revision: expect.any(String), savedAt: card.savedAt, isCurrent: false,
   });
   const response = await prepare();
   expect(response.status).toBe(200);
@@ -90,21 +91,53 @@ it("previews anonymously titled cards and carries only the current gallery appro
   const path = savedCoverPath(uid, after.get("ikigaiCoverImage"))!;
   expect((await adminBucket.file(path).getMetadata())[0].metadata?.previousCover).toBe(original);
   expect((await adminBucket.file(original).exists())[0]).toBe(true);
-  expect((await plan()).savedAt).toBe(card.savedAt);
+  expect(savedCard(uid, after)).toMatchObject({ savedAt: card.savedAt, isCurrent: true });
+  expect(await plan()).toBeUndefined();
   expect((await galleryPage()).cards).toContainEqual(expect.objectContaining({
     uid, version: featured, image: expect.stringContaining(after.get("ikigaiCoverImage")),
   }));
-  expect((await save(version)).status).toBe(409);
+  const repeat = await save(version);
+  expect(repeat.status).toBe(409);
+  expect(repeat.headers.get("x-card-current")).toBe("1");
+  expect((await doc.get()).updateTime).toEqual(after.updateTime);
+});
+
+it("commits one replacement when two admin tabs save the same preview", async () => {
+  const version = (await prepare()).headers.get("x-card-version")!;
+  const [before] = await adminBucket.getFiles({ prefix });
+  const results = await Promise.all([save(version), save(version)]);
+  expect(results.map((result) => result.status).sort()).toEqual([204, 409]);
+  expect(results.find((result) => result.status === 409)?.headers.get("x-card-current")).toBe("1");
+  const [after] = await adminBucket.getFiles({ prefix });
+  expect(after).toHaveLength(before.length + 1);
+  expect(await plan()).toBeUndefined();
+});
+
+it("recognizes cards updated by the original renderer across reloads and unrelated edits", async () => {
+  const previous = await plan();
+  await doc.update({ ikigaiCoverImage: `${prefix}1738195200000-c598edb1-46bd-4514-abe2-a70f062f4bd8.png` });
+  await doc.update({ answers: ["changed"] });
+  expect(await plan()).toBeUndefined();
+  expect((await cardRenderPlan()).current).toBeGreaterThan(0);
+  const response = await GET(new Request(url, { headers: { "x-card-revision": previous.revision } }), ctx);
+  expect(response.headers.get("x-card-current")).toBe("1");
+  await doc.update({ ikigaiCoverImage: original });
+  expect(await plan()).toMatchObject({ uid, isCurrent: false });
 });
 
 it("keeps private default cards private and never substitutes an email for the card name", async () => {
   await doc.update({ ikigaiSharableUrl: false, ikigaiImage: "", ikigaiCardName: "private@example.org" });
   expect(await plan()).toMatchObject({ published: false, name: "" });
+  const row = (await adminGalleryPage("unpublished", false, 1)).cards.find((item) => item.uid === uid)!;
+  expect(row).toMatchObject(await plan());
   const response = await prepare();
   expect(response.status).toBe(204);
   expect((await save(response.headers.get("x-card-version")!)).status).toBe(204);
   expect((await doc.get()).get("ikigaiSharableUrl")).toBe(false);
   expect((await entry.get()).exists).toBe(false);
+  expect((await adminGalleryPage("unpublished", false, 1)).cards).toContainEqual(
+    expect.objectContaining({ uid, isCurrent: true, published: false }),
+  );
 });
 
 it("does not revive stale approvals or apply a preview after the owner unpublishes", async () => {
@@ -112,6 +145,7 @@ it("does not revive stale approvals or apply a preview after the owner unpublish
   const first = await prepare();
   expect((await save(first.headers.get("x-card-version")!)).status).toBe(204);
   expect((await galleryPage()).cards.some((card) => card.uid === uid)).toBe(false);
+  await doc.update({ ikigaiCoverImage: original });
   const second = await prepare();
   expect(second.status).toBe(200);
   await doc.update({ ikigaiSharableUrl: false });

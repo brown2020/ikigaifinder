@@ -10,6 +10,7 @@ export const maxDuration = 120;
 type Context = { params: Promise<{ uid: string }> };
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const failure = (status: number) => new Response(null, { status, headers });
+const alreadyCurrent = () => new Response(null, { status: 409, headers: { ...headers, "X-Card-Current": "1" } });
 const target = z.object({ uid: z.string().regex(/^[a-zA-Z0-9]{1,128}$/), version: z.string().regex(/^[a-f0-9]{64}$/) });
 
 export async function GET(request: Request, { params }: Context) {
@@ -18,6 +19,7 @@ export async function GET(request: Request, { params }: Context) {
   if (!input.success) return failure(400);
   try {
     const render = await prepareRender(input.data.uid, input.data.version);
+    if (render === "current") return alreadyCurrent();
     if (!render) return failure(409);
     const responseHeaders = { ...headers, "X-Card-Version": render.version };
     if (!render.background) return new Response(null, { status: 204, headers: responseHeaders });
@@ -50,6 +52,7 @@ export async function POST(request: Request, { params }: Context) {
   }
   try {
     const saved = await replaceRender(input.data.uid, input.data.version, png);
+    if (saved === "current") return alreadyCurrent();
     return saved ? new Response(null, { status: 204, headers }) : failure(409);
   } catch {
     return failure(503);

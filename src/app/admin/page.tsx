@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { Loader2 } from "lucide-react";
 import { redirect } from "next/navigation";
 import { ButtonLink } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
@@ -6,7 +8,7 @@ import { adminSession } from "@/lib/auth/admin";
 import { cardRenderPlan } from "@/lib/cardRenders";
 import { adminGalleryPage } from "@/lib/gallery";
 import type { GalleryFilter } from "@/types";
-import { AdminGate, CurationCard, GalleryOptions, RefreshCards } from "./_components/admin-page";
+import { AdminGate, AdminTabLabel, CurationCard, GalleryOptions, RefreshCards } from "./_components/admin-page";
 import UserDirectory from "./_components/UserDirectory";
 import RenderCards from "./_components/RenderCards";
 
@@ -39,23 +41,27 @@ export default async function AdminPage({ searchParams }: Props) {
           {tabs.map(([id, label]) => (
             <ButtonLink key={id} size="sm" prefetch={false} href={`/admin?view=${id}`}
               aria-current={active === id ? "page" : undefined} variant={active === id ? "primary" : "neutral"}>
-              {label}
+              <AdminTabLabel label={label} />
             </ButtonLink>
           ))}
         </nav>
         {active === "users" && <UserDirectory />}
         {active === "gallery" && <Queue {...params} />}
-        {active === "render" && <RenderPlan />}
+        {active === "render" && (
+          <Suspense fallback={<p role="status" className="flex items-center gap-2"><Loader2 className="size-5 animate-spin" aria-hidden="true" />Checking card formats…</p>}>
+            <RenderPlan />
+          </Suspense>
+        )}
       </section>
     </AdminGate>
   );
 }
 
 async function RenderPlan() {
-  const cards = await cardRenderPlan().catch(() => null);
-  if (!cards) return <p role="alert">Couldn’t load saved cards. <RefreshCards /></p>;
-  if (!cards.length) return <p>No saved cards yet.</p>;
-  return <RenderCards cards={cards} />;
+  const plan = await cardRenderPlan().catch(() => null);
+  if (!plan) return <p role="alert">Couldn’t load saved cards. <RefreshCards /></p>;
+  if (!plan.pending.length && !plan.current) return <p>No saved cards yet.</p>;
+  return <RenderCards cards={plan.pending} current={plan.current} />;
 }
 
 function galleryHref(filter: GalleryFilter, qualified: boolean, page = 1) {
@@ -88,8 +94,7 @@ async function Queue(params: Params) {
   return (
     <>
       <p className="mb-5 text-muted-foreground">
-        Choose published cards for the public gallery. Unpublished cards are preview-only.
-        Saving a new card or unpublishing removes it from the gallery.
+        Only published cards can be featured. Re-rendering updates the layout without changing publication or gallery status.
       </p>
       <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
         <nav aria-label="Filter cards" className="flex flex-wrap gap-2">
@@ -112,7 +117,7 @@ async function Queue(params: Params) {
         </p>
       )}
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map((card) => <CurationCard key={`${card.uid}:${card.version}`} card={card} />)}
+        {cards.map((card) => <CurationCard key={`${card.revision}:${card.version}`} card={card} />)}
       </div>
       {pages > 1 && (
         <nav aria-label="Gallery curation pages" className="mt-6 flex flex-wrap items-center justify-center gap-4">

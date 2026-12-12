@@ -222,12 +222,12 @@ export interface CardRenderInput {
   name: string;
   savedAt: number;
   published: boolean;
+  isCurrent: boolean;
 }
 
-export interface AdminGalleryCard extends GalleryCard {
+export interface AdminGalleryCard extends GalleryCard, CardRenderInput {
   owner: string;
   email: string;
-  published: boolean;
   featured: boolean;
   issues: string[];
 }

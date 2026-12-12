@@ -2,13 +2,15 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
+import { Loader2 } from "lucide-react";
 import { redirect, useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/Button";
 import { curateCard } from "@/lib/galleryActions";
 import type { AdminGalleryCard } from "@/types";
 import { useAuthStore } from "@/zustand";
+import { SingleCardRender } from "./RenderCards";
 
 export function AdminGate({ uid, children }: { uid: string; children: ReactNode }) {
   const active = useAuthStore((s) => s.uid);
@@ -16,6 +18,11 @@ export function AdminGate({ uid, children }: { uid: string; children: ReactNode 
   if (!ready) return null;
   if (active !== uid) redirect("/");
   return <>{children}</>;
+}
+
+export function AdminTabLabel({ label }: { label: string }) {
+  const { pending } = useLinkStatus();
+  return pending ? <><Loader2 className="size-4 animate-spin" aria-hidden="true" />Loading {label}…</> : label;
 }
 
 export function GalleryOptions({ qualified, href }: { qualified: boolean; href: string }) {
@@ -45,6 +52,7 @@ export function RefreshCards() {
 
 export function CurationCard({ card }: { card: AdminGalleryCard }) {
   const [failed, setFailed] = useState(false);
+  const router = useRouter();
   const unavailable = failed || !card.image;
   return (
     <article className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-4">
@@ -64,6 +72,7 @@ export function CurationCard({ card }: { card: AdminGalleryCard }) {
       </p>
       <p className="grow text-sm wrap-anywhere">{card.statement || "No statement saved."}</p>
       {card.issues.length > 0 && <p className="text-xs text-muted-foreground">{card.issues.join(" · ")}</p>}
+      <SingleCardRender card={card} onUpdated={() => router.refresh()} />
       {card.published && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <ReviewButton card={card} disabled={!card.version || (!card.featured && (unavailable || !card.statement))} />

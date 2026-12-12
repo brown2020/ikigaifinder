@@ -1,5 +1,6 @@
 import html2canvas from "html2canvas";
 import { loadStorage } from "@/firebase/firebaseClient";
+import { cardFileName } from "@/utils/cardFile";
 import { mediaUrlForPath } from "@/utils/storageUrl";
 
 // ============================================================================
@@ -215,7 +216,7 @@ export async function captureAndUploadImage(
         }
 
         try {
-          const fileName = `generated/${uid}/${Date.now()}.png`;
+          const fileName = `generated/${uid}/${cardFileName(Date.now(), crypto.randomUUID())}`;
           const { storage, ref, uploadBytes } = await loadStorage();
           const fileRef = ref(storage, fileName);
 
