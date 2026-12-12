@@ -11,6 +11,7 @@ import type { GalleryFilter } from "@/types";
 import { AdminGate, AdminTabLabel, CurationCard, GalleryOptions, RefreshCards } from "./_components/admin-page";
 import UserDirectory from "./_components/UserDirectory";
 import RenderCards from "./_components/RenderCards";
+import { cardFormats } from "./cardFormats";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
 export const maxDuration = 300;
@@ -21,7 +22,7 @@ const filters = [
   ["unpublished", "Unpublished"], ["all", "All saved cards"],
 ] as const satisfies ReadonlyArray<readonly [GalleryFilter, string]>;
 
-type Params = { view?: string; filter?: string; qualified?: string; page?: string };
+type Params = { view?: string; filter?: string; format?: string; qualified?: string; page?: string };
 type Props = { searchParams: Promise<Params> };
 
 export default async function AdminPage({ searchParams }: Props) {
@@ -64,10 +65,6 @@ async function RenderPlan() {
   return <RenderCards cards={plan.pending} current={plan.current} />;
 }
 
-function galleryHref(filter: GalleryFilter, qualified: boolean, page = 1) {
-  return `/admin?view=gallery&filter=${filter}${qualified ? "&qualified=1" : ""}${page > 1 ? `&page=${page}` : ""}`;
-}
-
 function emptyMessage(filter: GalleryFilter, qualified: boolean, published: number) {
   if (qualified) return "No cards match. Turn off the name, statement and background filter to see more.";
   if (filter === "featured") return "No featured cards yet. Choose one from All published.";
@@ -80,9 +77,10 @@ function emptyMessage(filter: GalleryFilter, qualified: boolean, published: numb
 async function Queue(params: Params) {
   const fallback = params.view === "pending" ? "candidates" : params.view === "featured" ? "featured" : "published";
   const filter = filters.find(([id]) => id === params.filter)?.[0] ?? fallback;
+  const format = params.format === "current" || params.format === "legacy" ? params.format : "all";
   const qualified = params.qualified === "1";
   const requestedPage = Math.max(1, Math.floor(Number(params.page)) || 1);
-  const result = await adminGalleryPage(filter, qualified, requestedPage).catch((error: unknown) => {
+  const result = await adminGalleryPage(filter, qualified, requestedPage, format).catch((error: unknown) => {
     console.error("Gallery curation read failed:", error instanceof Error ? error.name : "unknown");
     return null;
   });
@@ -91,6 +89,14 @@ async function Queue(params: Params) {
   );
   const { cards, matching, page, pages, published, featured, total } = result;
   const counts = { published, candidates: published - featured, featured, unpublished: total - published, all: total };
+  function galleryHref(changes: { filter?: GalleryFilter; format?: string; qualified?: boolean; page?: number }) {
+    const next = { filter, format, qualified, ...changes };
+    const query = new URLSearchParams({ view: "gallery", filter: next.filter });
+    if (next.format !== "all") query.set("format", next.format);
+    if (next.qualified) query.set("qualified", "1");
+    if (next.page && next.page > 1) query.set("page", String(next.page));
+    return `/admin?${query}`;
+  }
   return (
     <>
       <p className="mb-5 text-muted-foreground">
@@ -99,13 +105,22 @@ async function Queue(params: Params) {
       <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
         <nav aria-label="Filter cards" className="flex flex-wrap gap-2">
           {filters.map(([id, label]) => (
-            <ButtonLink key={id} size="sm" prefetch={false} href={galleryHref(id, qualified)} scroll={false}
+            <ButtonLink key={id} size="sm" prefetch={false} href={galleryHref({ filter: id })} scroll={false}
               aria-current={filter === id ? "page" : undefined} variant={filter === id ? "primary" : "neutral"}>
               {label} ({counts[id]})
             </ButtonLink>
           ))}
         </nav>
-        <GalleryOptions qualified={qualified} href={galleryHref(filter, !qualified)} />
+        <nav aria-label="Card format" className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-sm font-medium">Card format</span>
+          {Object.entries(cardFormats).map(([id, label]) => (
+            <ButtonLink key={id} size="sm" prefetch={false} href={galleryHref({ format: id })} scroll={false}
+              aria-current={format === id ? "page" : undefined} variant={format === id ? "primary" : "neutral"}>
+              <AdminTabLabel label={label} />
+            </ButtonLink>
+          ))}
+        </nav>
+        <GalleryOptions qualified={qualified} href={galleryHref({ qualified: !qualified })} />
       </div>
       <div className="my-5 flex flex-wrap items-center justify-between gap-3 text-sm">
         <p role="status">{matching} matching · {cards.length} shown · Newest cards first</p>
@@ -113,7 +128,7 @@ async function Queue(params: Params) {
       </div>
       {!cards.length && (
         <p className="rounded-xl border border-border bg-card p-6">
-          {emptyMessage(filter, qualified, published)}
+          {format === "all" ? emptyMessage(filter, qualified, published) : "No cards match these filters. Choose All formats or change the other filters."}
         </p>
       )}
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -121,9 +136,9 @@ async function Queue(params: Params) {
       </div>
       {pages > 1 && (
         <nav aria-label="Gallery curation pages" className="mt-6 flex flex-wrap items-center justify-center gap-4">
-          {page > 1 && <ButtonLink prefetch={false} href={galleryHref(filter, qualified, page - 1)} variant="neutral">Previous</ButtonLink>}
+          {page > 1 && <ButtonLink prefetch={false} href={galleryHref({ page: page - 1 })} variant="neutral">Previous</ButtonLink>}
           <span>Page {page} of {pages}</span>
-          {page < pages && <ButtonLink prefetch={false} href={galleryHref(filter, qualified, page + 1)} variant="neutral">Next</ButtonLink>}
+          {page < pages && <ButtonLink prefetch={false} href={galleryHref({ page: page + 1 })} variant="neutral">Next</ButtonLink>}
         </nav>
       )}
     </>

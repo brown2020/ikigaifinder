@@ -9,6 +9,7 @@ export const directoryQuery = z.strictObject({
   sort: z.enum(["signup-desc", "signup-asc", "login-desc", "login-asc"]).default("signup-desc"),
   complete: status,
   published: status,
+  format: z.enum(["all", "current", "legacy"]).default("all"),
   cursor: z.string().min(1).max(2048).optional(),
   refresh: z.boolean().default(false),
 });
@@ -20,8 +21,8 @@ const matches = (filter: string, value: boolean) => filter === "any" || (filter 
 export function directoryResults(
   records: AdminUser[], input: z.infer<typeof directoryQuery>
 ): Pick<AdminUserPage, "users" | "total" | "matching" | "next"> | null {
-  const { q, source, sort, complete, published, cursor } = input;
-  const key = createHash("sha256").update(JSON.stringify([q, source, sort, complete, published])).digest("hex");
+  const { q, source, sort, complete, published, format, cursor } = input;
+  const key = createHash("sha256").update(JSON.stringify([q, source, sort, complete, published, format])).digest("hex");
   const field = sort.startsWith("signup") ? "signup" : "login";
   const direction = sort.endsWith("asc") ? 1 : -1;
   const prefix = normalize(q);
@@ -34,6 +35,7 @@ export function directoryResults(
     return (value - time) * direction;
   };
   const filtered = rows.filter((user) => {
+    if (format !== "all" && user.cardFormat !== format) return false;
     if (!matches(complete, user.statementSaved && user.imageSaved) || !matches(published, user.published)) return false;
     if (!prefix || user.uid === q || normalize(user.email).startsWith(prefix)) return true;
     const name = normalize(user.name);

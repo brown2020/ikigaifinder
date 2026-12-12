@@ -3,6 +3,7 @@ import { adminDb } from "@/firebase/firebaseAdmin";
 import { curateCard } from "@/lib/galleryActions";
 import { adminGalleryPage, galleryPage } from "@/lib/gallery";
 import { saveJourney } from "@/lib/saveJourney";
+import { cardFileName } from "@/utils/cardFile";
 import { mediaUrlForPath } from "@/utils/storageUrl";
 
 const viewer = vi.hoisted(() => ({ uid: "owner", generation: "1234" }));
@@ -143,6 +144,17 @@ it("filters before paginating, includes legacy unsubmitted cards and ignores unr
     expect(first.cards[0].uid).toBe("test24");
     expect((await adminGalleryPage("candidates", true, 2)).cards.map(({ uid }) => uid)).toEqual(["test0"]);
     expect((await adminGalleryPage("unpublished", false, 1)).cards.some(({ uid }) => uid === "other")).toBe(true);
+    const current = cardFileName(1800000000000, "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+    await refs[0].update({ ikigaiCoverImage: `generated/test0/${current}` });
+    expect(await adminGalleryPage("published", true, 2, "current")).toMatchObject({
+      page: 1, pages: 1, matching: 1, published: 1, cards: [{ uid: "test0", isCurrent: true }],
+    });
+    const legacy = await adminGalleryPage("candidates", true, 1, "legacy");
+    expect(legacy).toMatchObject({ pages: 1, matching: 24, published: 24 });
+    expect(legacy.cards.every((card) => !card.isCurrent)).toBe(true);
+    expect((await adminGalleryPage("unpublished", false, 1, "legacy")).cards).toContainEqual(
+      expect.objectContaining({ uid: "other", published: false, isCurrent: false }),
+    );
   } finally {
     await Promise.all([...refs, unrelated].map((ref) => ref.delete()));
   }

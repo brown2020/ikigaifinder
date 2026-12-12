@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { fieldClasses } from "@/components/ui/styles";
 import type { AdminUser, AdminUserDetail, AdminUserPage } from "@/types";
+import { cardFormats } from "../cardFormats";
 
-const defaults = { source: "auth", q: "", sort: "signup-desc", complete: "any", published: "any" };
+const defaults = { source: "auth", q: "", sort: "signup-desc", complete: "any", published: "any", format: "all" };
 const choices = { any: "Any", yes: "Yes", no: "No" };
 const filters = [
   ["source", "Directory", { auth: "Registered users", orphan: "Missing Auth account" }],
@@ -16,6 +17,7 @@ const filters = [
   }],
   ["complete", "Complete", choices],
   ["published", "Published", choices],
+  ["format", "Card format", cardFormats],
 ] as const;
 const formatLocalTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format;
 const date = (ms: number | null) => ms === null ? "Unknown" : formatLocalTime(ms);
@@ -41,7 +43,7 @@ export default function UserDirectory() {
             className={`${fieldClasses} mt-1 h-11`} placeholder="Name, email or exact UID"
             onChange={(event) => resetPage({ ...query, q: event.target.value })} />
         </label>
-        <div className="my-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_1fr]">
+        <div className="my-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_1fr_1.6fr]">
           {filters.map(([key, label, options]) => (
             <label key={key} className="text-sm font-medium">
               {label}
@@ -59,7 +61,7 @@ export default function UserDirectory() {
         <details className="mt-4 text-sm text-muted-foreground">
           <summary className="cursor-pointer font-medium">Filter help</summary>
           <p className="mt-2">Search by the beginning of a name, name word or email, or by exact UID. Registered users include people who haven’t started. Missing Auth account shows saved user records without a matching sign-in account.</p>
-          <p className="mt-2">Complete means a chosen statement and a saved card. Published means a public page with a saved card, regardless of gallery approval. Both filters apply together. Unknown dates sort last.</p>
+          <p className="mt-2">Complete means a chosen statement and a saved card. Published means a public page with a saved card, regardless of gallery approval. Choosing a specific format excludes users without saved cards. All filters apply together. Unknown dates sort last.</p>
         </details>
       </div>
       <Results key={`${revision}:${history.length}`} params={params} page={history.length + 1}
@@ -144,6 +146,7 @@ function Progress({ user }: { user: AdminUser }) {
       <span className={user.published ? "font-medium text-success" : "text-muted-foreground"}>
         {user.published ? "Published" : "Not published"}
       </span>
+      {user.cardFormat && <span className="block">{cardFormats[user.cardFormat]}</span>}
     </span>
   );
 }

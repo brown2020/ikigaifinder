@@ -3,6 +3,7 @@ import type { UserRecord } from "firebase-admin/auth";
 import type { DocumentData, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "@/firebase/firebaseAdmin";
 import type { AdminUser, AdminUserDetail } from "@/types";
+import { cardFileInfo } from "@/utils/cardFile";
 import { savedCoverPath } from "@/utils/storageUrl";
 
 const rootFields = ["authDisplayName", "authEmail", "selectedName", "displayName", "email", "lastSignIn"];
@@ -15,7 +16,7 @@ const time = (value?: string) => value && Number.isFinite(Date.parse(value)) ? D
 type Identity = Pick<UserRecord, "uid" | "displayName" | "email" | "disabled" | "metadata">;
 
 function summary(uid: string, account?: Identity, root?: DocumentData, profile?: DocumentData, card?: DocumentData): AdminUser {
-  const imageSaved = Boolean(savedCoverPath(uid, card?.ikigaiCoverImage));
+  const image = savedCoverPath(uid, card?.ikigaiCoverImage);
   return {
     uid,
     name: [text(profile?.firstName), text(profile?.lastName)].filter(Boolean).join(" ") ||
@@ -27,8 +28,9 @@ function summary(uid: string, account?: Identity, root?: DocumentData, profile?:
       (typeof root?.lastSignIn?.toMillis === "function" ? root.lastSignIn.toMillis() : null),
     state: !account ? "Auth account missing" : account.disabled ? "Disabled" : "Active",
     statementSaved: !!text(card?.ikigaiSelected?.ikigai),
-    imageSaved,
-    published: imageSaved && card?.ikigaiSharableUrl === true,
+    imageSaved: !!image,
+    cardFormat: image ? (cardFileInfo(image, 0).isCurrent ? "current" : "legacy") : null,
+    published: !!image && card?.ikigaiSharableUrl === true,
   };
 }
 

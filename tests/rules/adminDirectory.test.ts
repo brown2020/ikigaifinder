@@ -68,9 +68,12 @@ it("joins paged Auth accounts with private summaries, reads details on demand an
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   const page = await response.json();
   expect(page).toMatchObject({ total: 2, users: [
-    { name: "Sam Smith", state: "Disabled", statementSaved: true, imageSaved: true, published: false },
-    { uid: "new", statementSaved: false },
+    { name: "Sam Smith", state: "Disabled", statementSaved: true, imageSaved: true, cardFormat: "legacy", published: false },
+    { uid: "new", statementSaved: false, cardFormat: null },
   ] });
+  expect(await (await request({ format: "legacy", published: "no" })).json()).toMatchObject({
+    matching: 1, users: [{ uid: "sam" }],
+  });
   expect(JSON.stringify(page)).not.toMatch(/never-return-this|Teach\.|work@|card\.png|private/);
   expect(await (await request({ source: "orphan", q: "Pat" })).json()).toMatchObject({
     users: [{ uid: "former", state: "Auth account missing" }],

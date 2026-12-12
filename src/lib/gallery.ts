@@ -4,7 +4,7 @@ import type { DocumentData, DocumentSnapshot } from "firebase-admin/firestore";
 import { adminBucket, adminDb } from "@/firebase/firebaseAdmin";
 import { galleryOwners } from "@/lib/adminDirectory";
 import { allowedImageType, MAX_MEDIA_BYTES } from "@/lib/mediaBytes";
-import type { AdminGalleryCard, CardRenderInput, GalleryCard, GalleryFilter } from "@/types";
+import type { AdminGalleryCard, CardFormat, CardRenderInput, GalleryCard, GalleryFilter } from "@/types";
 import { cardFileInfo } from "@/utils/cardFile";
 import { displayStatement, shownStatement } from "@/utils/ikigaiList";
 import { usablePersonName } from "@/utils/personName";
@@ -124,18 +124,19 @@ export async function savedCards() {
 }
 
 /** Admin only. The saved journey, including pre-gallery publications, determines eligibility. */
-export async function adminGalleryPage(filter: GalleryFilter, qualified: boolean, requestedPage: number) {
+export async function adminGalleryPage(filter: GalleryFilter, qualified: boolean, requestedPage: number, format: CardFormat | "all" = "all") {
   const [saved, approvals] = await Promise.all([
     savedCards(),
     adminDb.collection("_ikigaiGallery").orderBy("featured").get(),
   ]);
   const entries = new Map(approvals.docs.map((doc) => [doc.id, doc.data()]));
-  const inventory = saved.map<InventoryRow>(({ card, background }) => {
+  const inventory = saved.flatMap<InventoryRow>(({ card, background }) => {
+    if (format !== "all" && card.isCurrent !== (format === "current")) return [];
     const issues: string[] = [];
     if (!card.name) issues.push("No card name");
     if (!card.statement) issues.push("No statement");
     if (!savedCoverPath(card.uid, background)) issues.push("Default background");
-    return { card, issues, featured: false };
+    return qualified && issues.length ? [] : [{ card, issues, featured: false }];
   });
   const approved = inventory.filter(({ card }) => matchesApproval(card, entries.get(card.uid)));
   // Verify approved images before filtering, without probing every unfeatured image in Storage.
@@ -156,8 +157,7 @@ export async function adminGalleryPage(filter: GalleryFilter, qualified: boolean
   await Promise.all(Array.from({ length: Math.min(12, approved.length) }, checkNext));
   const published = inventory.filter(({ card }) => card.published).length;
   const featured = inventory.filter((row) => row.featured).length;
-  const matching = inventory.filter(({ card, featured, issues }) => {
-    if (qualified && issues.length) return false;
+  const matching = inventory.filter(({ card, featured }) => {
     switch (filter) {
       case "published": return card.published;
       case "unpublished": return !card.published;

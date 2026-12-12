@@ -5,13 +5,13 @@ import type { AdminUser } from "@/types";
 function user(uid: string, props: Partial<AdminUser> = {}): AdminUser {
   return {
     uid, name: "", email: "", state: "Active", signup: null, login: null,
-    statementSaved: false, imageSaved: false, published: false, ...props,
+    statementSaved: false, imageSaved: false, cardFormat: null, published: false, ...props,
   };
 }
 
 const records = [
-  user("CaseSensitive", { name: "Ada García", email: "Ada@example.org", signup: 10, login: 20, statementSaved: true, imageSaved: true }),
-  user("b", { signup: 20, login: 10, published: true, imageSaved: true }),
+  user("CaseSensitive", { name: "Ada García", email: "Ada@example.org", signup: 10, login: 20, statementSaved: true, imageSaved: true, cardFormat: "current" }),
+  user("b", { signup: 20, login: 10, published: true, imageSaved: true, cardFormat: "legacy" }),
   user("c", { state: "Disabled" }),
   user("d", { state: "Auth account missing" }),
 ];
@@ -26,6 +26,9 @@ describe("admin directory", () => {
   });
 
   it("combines independent filters and always orders unknown dates last", () => {
+    expect(query({ format: "legacy" })?.users).toEqual([records[1]]);
+    expect(query({ format: "current" })?.users).toEqual([records[0]]);
+    expect(query({ format: "current", published: "yes" })?.matching).toBe(0);
     expect(query({ complete: "yes", published: "no" })?.users).toEqual([records[0]]);
     expect(query({ complete: "no", published: "yes" })?.users).toEqual([records[1]]);
     expect(query({ complete: "yes", published: "yes" })?.matching).toBe(0);
@@ -45,6 +48,7 @@ describe("admin directory", () => {
     expect(second.next).toBeNull();
     expect([...first.users, ...second.users].map((u) => u.uid)).toEqual(rows.filter((u) => u.published).map((u) => u.uid).sort());
     expect(query({ cursor: first.next }, rows)).toBeNull();
+    expect(query({ ...params, format: "legacy", cursor: first.next }, rows)).toBeNull();
     expect(query({ cursor: "invalid" })).toBeNull();
   });
 });

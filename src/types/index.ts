@@ -214,6 +214,7 @@ export interface GalleryCard {
 }
 
 export type GalleryFilter = "published" | "candidates" | "featured" | "unpublished" | "all";
+export type CardFormat = "current" | "legacy";
 
 export interface CardRenderInput {
   uid: string;
@@ -250,6 +251,7 @@ export interface AdminUser {
   login: number | null;
   statementSaved: boolean;
   imageSaved: boolean;
+  cardFormat: CardFormat | null;
   published: boolean;
 }
 
