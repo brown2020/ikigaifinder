@@ -1,13 +1,6 @@
 import SupportPage from "@/components/SupportPage";
+import { company } from "@/constants/company";
 
-export default function page() {
-  return (
-    <SupportPage
-      companyName="IKIGAI FINDER"
-      companyEmail="info@ignitechannel.com"
-      companyAddress={"30765 Pacific Coast Hwy #354"}
-      companyLocation={"Malibu, CA"}
-      updatedAt={"September 1, 2024"}
-    />
-  );
+export default function Support() {
+  return <SupportPage {...company} updatedAt="December 12, 2026" />;
 }

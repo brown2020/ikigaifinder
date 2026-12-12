@@ -54,11 +54,10 @@ export function PasswordField({
 export function ConsentNote() {
   return (
     <p className="text-center text-xs leading-relaxed text-muted-foreground">
-      By continuing, you agree to the{" "}
+      By continuing, you confirm you’re at least 18 and agree to the{" "}
       <Link href="/terms-conditions" className={textLinkClasses} target="_blank">
         Terms
-      </Link>{" "}
-      and{" "}
+      </Link>. See our{" "}
       <Link href="/privacy-policy" className={textLinkClasses} target="_blank">
         Privacy Policy
       </Link>

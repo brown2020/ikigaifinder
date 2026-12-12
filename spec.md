@@ -81,7 +81,7 @@ The quick path is **Discover → Imagine → Choose → Live it**. Visitors star
 - **OpenAI** (`gpt-6.1-sol`) via Vercel AI SDK — text generation (`OPENAI_API_KEY`).
 - **OpenAI** image generation (`gpt-image-2.5-flare`) via the AI SDK — card backgrounds (same `OPENAI_API_KEY`).
 - **Firebase** — Auth, Firestore, Storage (client Web SDK + Admin SDK).
-- **Firebase Analytics** — after cookie consent, `isSupported` and `getAnalytics` use the measurement id already on the Firebase web config (`NEXT_PUBLIC_FIREBASE_MEASUREMENTID`, live property `G-42WK03G34Y`). Each client route change, including the query string, logs `page_view`. The automatic first hit is disabled so App Router navigations are not counted twice.
+- **Firebase Analytics** — after explicit opt-in, `isSupported` and `getAnalytics` use the measurement id already on the Firebase web config (`NEXT_PUBLIC_FIREBASE_MEASUREMENTID`, live property `G-42WK03G34Y`). Only allowlisted page labels and questionnaire steps are sent, not arbitrary query strings. The automatic first hit is disabled so App Router navigations are not counted twice.
 - **Function limits on Vercel:** `/generate-ikigai` and its children share a 300-second limit. Futures, refinements, reports and images use a 240-second AI deadline from action entry to leave time for uploads and stream cleanup. Account deletion (330 seconds on the client) and directory reads get 300 seconds, media reads and downloads 120 seconds, and other pages and APIs 60 seconds. CI checks the built route limits with `node scripts/check-function-durations.mjs`.
 
 ### Current architecture summary
@@ -161,11 +161,9 @@ Product-oriented, ordered by impact and dependency. Each item is sized for one c
 - **User value (product reliability):** removes a second, divergent generation path (`generatePurpose`, `gpt-4.1`) and unused UI so future product work can't accidentally ship via the wrong, untested path.
 - **Implemented:** removed `src/lib/actions.ts`, `src/lib/ai/stream.ts`, the unused `GenerateImage`/`SurveyQuestion` components, the legacy `IKIGAI_SYSTEMPROMPT`, the unused `questions` constant, the unused `SurveyQuestion` type, and the unused `testData` fixture; a single GPT‑4o path (`generateIkigai`) remains.
 
-### M8 — Refresh legal/compliance pages
+### M8 — Refresh legal/compliance pages — DONE
 - **User value:** accurate, current privacy/terms increase trust and reduce legal risk.
-- **Implementation intent:** update `app/privacy-policy` and `app/terms-conditions` content and dates to reflect current data handling (Firebase scoping, AI processing, cookie consent).
-- **Acceptance criteria:**
-  - Pages state current practices and a current effective date; lint + build pass.
+- **Implemented:** The Privacy Policy and Terms of Service effective December 12, 2026 cover AI inputs and limitations, account data, sharing, gallery review, invitations, retention and deletion. Both pages and Support use the contact record in `src/constants/company.ts`. The web banner offers Accept and Decline for analytics; the old acknowledgment does not count as opt-in. Reset the browser preference at `/privacy-policy#cookies`.
 
 ### M9 — Answer before signing up — DONE
 - **User value:** visitors see the questions (and invest in them) before being asked for an account, removing the sign-up wall in front of the first question.

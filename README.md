@@ -18,7 +18,7 @@ Discover your *ikigai* (生き甲斐 — “a reason for being”) through an AI
 - Profile: photo, name, and contact email. Sign-out clears the session
 - Account deletion from the profile page
 - Firebase auth — Google (hidden inside the React Native app), email/password, and passwordless email link
-- Cookie consent and legal pages (privacy, terms, about, support). Firebase Analytics starts after the visitor accepts and records a page view on each client route change
+- Privacy, terms and support share the contact information in `src/constants/company.ts`. Optional Firebase Analytics starts only after explicit acceptance. Visitors can decline or reset their choice at `/privacy-policy#cookies`.
 
 ## Tech stack
 
