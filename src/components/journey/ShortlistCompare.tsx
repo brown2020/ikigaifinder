@@ -14,7 +14,7 @@ export default function ShortlistCompare({ items }: { items: IkigaiData[] }): Re
     COLUMNS.map((c) => [c.key, Math.max(...items.map((i) => Number(i[c.key]) || 0))])
   );
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+    <div className="relative overflow-x-auto rounded-2xl border border-border bg-card">
       <table className="w-full min-w-[560px] text-sm">
         <caption className="sr-only">Scores for your shortlisted statements. The highest score in each column is marked.</caption>
         <thead>

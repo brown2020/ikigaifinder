@@ -13,7 +13,7 @@ export const JOURNEY_STEPS = [
 /** Shown when a guest finishes answering and needs an account to see ideas. */
 export const SIGN_UP_PROMPT = {
   title: "Your answers are ready",
-  body: "Create a free account to see the ikigai statements written from them. Your answers come with you.",
+  body: "Create a free account to see what connects your answers and explore three possible futures. Your answers come with you.",
 };
 
 export type JourneyStepKey = (typeof JOURNEY_STEPS)[number]["key"];

@@ -96,7 +96,7 @@ const steps = [
   },
   {
     title: "Choose",
-    body: "AI drafts personal ikigai statements from your words, each scored for passion, mission, vocation, and profession. Shortlist, compare, and pick one.",
+    body: "AI suggests a connection between your answers and three ways it could show up in everyday life. Pick a direction, rewrite it, or explore others.",
   },
   {
     title: "Understand",

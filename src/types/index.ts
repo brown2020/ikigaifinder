@@ -67,6 +67,13 @@ export interface IkigaiScores {
 
 export interface IkigaiData extends IkigaiScores {
   ikigai: string;
+  /** Older saved statements predate the guided futures view. */
+  future?: {
+    thread: string;
+    title: string;
+    why: string;
+    moment: string;
+  };
 }
 
 /** A personal read-out of one statement, written from the person's answers. */

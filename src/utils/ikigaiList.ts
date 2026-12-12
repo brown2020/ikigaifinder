@@ -1,5 +1,7 @@
 import type { IkigaiData } from "@/types";
 
+export const FUTURES_PER_RUN = 3;
+
 export function normalizeStatement(text: string): string {
   return text
     .toLowerCase()

@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Input";
 import { useIkigaiGenerator } from "@/hooks/use-ikigai-generator";
 import { selectIsSaving, useIkigaiStore } from "@/zustand";
-import { displayStatement, isSameStatement } from "@/utils/ikigaiList";
+import { displayStatement, FUTURES_PER_RUN, isSameStatement } from "@/utils/ikigaiList";
 import { REFINE_PRESETS } from "@/constants/questions";
 import { firstIncompleteSection, firstUnstartedSection, isSectionStarted } from "@/utils/journey";
 import { cn } from "@/utils/cn";
@@ -22,15 +22,17 @@ import StatementCard from "./StatementCard";
 
 type Steer = (steer: string) => void;
 
+const cardGrid = "mx-auto grid max-w-xl gap-5 lg:max-w-none lg:grid-cols-3";
+
 function StatementSkeleton() {
   return (
-    <li className="rounded-2xl border border-border bg-card p-6" aria-hidden="true">
-      <Skeleton className="h-5 w-11/12" />
-      <Skeleton className="mt-2 h-5 w-3/5" />
-      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-4" />
-        ))}
+    <li className="overflow-hidden rounded-3xl border border-border bg-card" aria-hidden="true">
+      <Skeleton className="h-28 w-full" />
+      <div className="space-y-4 p-6">
+        <Skeleton className="h-7 w-3/5" />
+        <Skeleton className="h-14 w-full" />
+        <Skeleton className="h-12 w-5/6" />
+        <Skeleton className="h-11 w-full rounded-full" />
       </div>
     </li>
   );
@@ -55,7 +57,7 @@ function useIdeaList(
   const run = useCallback(
     /** `remembered` is the typed guidance to keep; one-tap steers aren't saved over it. */
     async (current: IkigaiData[], steer: string, remembered = steer) => {
-      setPreviousCount(current.length > 0 ? current.length : null);
+      setPreviousCount(current.length);
       const list = listRef.current;
       if (current.length > 0 && list && list.getBoundingClientRect().top < 0) {
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -83,10 +85,10 @@ function useIdeaList(
     void updateIkigai({ ikigaiOptions: kept });
   };
 
-  const freshCount = Math.max(0, options.length - (previousCount ?? 0));
+  const freshCount = previousCount === null ? 0 : Math.max(0, options.length - previousCount);
   return {
     options, setOptions, guidance, setGuidance, isGenerating, error, clearError,
-    steer, generateMore, keepOnly, freshCount, newCount: previousCount === null ? 0 : freshCount,
+    steer, generateMore, keepOnly, freshCount,
   };
 }
 
@@ -98,7 +100,9 @@ export default function IdeasStep(): React.ReactElement {
   const missingSection = firstUnstartedSection(ikigai.answers);
   const listRef = useRef<HTMLElement>(null);
   const ideas = useIdeaList(ikigai.answers, ikigai.ikigaiOptions, ikigai.ikigaiGuidance, !missingSection, listRef);
-  const [selected, setSelected] = useState<IkigaiData | null>(ikigai.ikigaiSelected);
+  const [selected, setSelected] = useState<IkigaiData | null>(() =>
+    ikigai.ikigaiOptions.find((item) => isSameStatement(item, ikigai.ikigaiSelected)) ?? null
+  );
   const [shortlist, setShortlist] = useState<IkigaiData[]>(ikigai.ikigaiShortlist ?? []);
   const [view, setView] = useState<"all" | "shortlist">("all");
 
@@ -106,9 +110,16 @@ export default function IdeasStep(): React.ReactElement {
 
   const handleEdit = (item: IkigaiData, text: string) => {
     const edited = { ...item, ikigai: text };
-    ideas.setOptions((list) => list.map((o) => (o === item ? edited : o)));
+    if ([...ideas.options, ...shortlist].some((other) =>
+      !isSameStatement(other, item) && isSameStatement(other, edited)
+    )) {
+      toast.error("You already have that statement. Choose it or try different wording.");
+      return false;
+    }
+    ideas.setOptions((list) => list.map((o) => (isSameStatement(o, item) ? edited : o)));
     setShortlist((list) => list.map((o) => (isSameStatement(o, item) ? edited : o)));
     setSelected(edited);
+    return true;
   };
 
   const toggleShortlist = (item: IkigaiData) => {
@@ -118,10 +129,13 @@ export default function IdeasStep(): React.ReactElement {
     void updateIkigai({ ikigaiShortlist: next });
   };
 
-  const blendShortlist = () => {
+  const explore = (guidance?: string) => {
     setView("all");
-    ideas.steer(`Blend the strongest parts of these statements I shortlisted into new ones:\n${shortlist.map((o) => `- ${displayStatement(o.ikigai)}`).join("\n")}`);
+    if (guidance) ideas.steer(guidance);
+    else ideas.generateMore();
   };
+  const blendShortlist = () =>
+    explore(`Blend the strongest parts of these statements I shortlisted into new ones:\n${shortlist.map((o) => `- ${displayStatement(o.ikigai)}`).join("\n")}`);
 
   const kept = ideas.options.filter((o) => isShortlisted(o) || isSameStatement(o, selected));
   const clearIdeas = () => {
@@ -143,38 +157,31 @@ export default function IdeasStep(): React.ReactElement {
 
   if (missingSection) return <MissingAnswers answers={ikigai.answers} section={missingSection} />;
 
-  const card = (item: IkigaiData, isNew: boolean, inShortlistView = false) => (
+  const card = (item: IkigaiData, index: number) => (
     <StatementCard
       key={item.ikigai}
       item={item}
-      isNew={isNew}
+      index={index}
       selected={isSameStatement(item, selected)}
       onSelect={() => setSelected(item)}
+      onDeselect={() => setSelected(null)}
       onEdit={(text) => handleEdit(item, text)}
-      onMoreLikeThis={inShortlistView ? undefined : () => ideas.steer(`Write close variations of this statement, keeping its core idea but changing the audience, format, or scale: "${displayStatement(item.ikigai)}"`)}
+      onMoreLikeThis={view === "shortlist" ? undefined : () => ideas.steer(`Write close variations of this statement, keeping its core idea but changing the audience, format, or scale: "${displayStatement(item.ikigai)}"`)}
       busy={ideas.isGenerating}
-      shortlisted={inShortlistView || isShortlisted(item)}
+      shortlisted={isShortlisted(item)}
       onToggleShortlist={() => toggleShortlist(item)}
     />
   );
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-5 pb-32 pt-8 sm:px-8 sm:pt-10">
+    <div className="mx-auto w-full max-w-6xl px-5 pb-40 pt-6 sm:px-8 sm:pb-32">
       <JourneyProgress current="ideas" />
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14">
-        <header className="lg:col-start-1 lg:row-start-1">
-          <Eyebrow>Your ideas</Eyebrow>
-          <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight sm:text-5xl">
-            Which one sounds like you?
-          </h1>
-          <p className="mt-4 text-lg text-muted-foreground">
-            Each statement blends your four circles differently. Pick the one that resonates, then tweak its wording if you like.
-          </p>
-        </header>
+      <section ref={listRef} aria-labelledby="futures-heading" className="scroll-mt-24">
+        <FuturesHeader first={ideas.options[0]} waiting={ideas.isGenerating && !ideas.freshCount} onExplore={() => explore()} />
 
-        <section ref={listRef} aria-label="Ikigai statements" aria-busy={ideas.isGenerating} className="scroll-mt-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          {ideas.error && <GenerationError message={ideas.error} onRetry={ideas.generateMore} onDismiss={ideas.clearError} />}
+        <div aria-busy={ideas.isGenerating}>
+          {ideas.error && <GenerationError message={ideas.error} onRetry={() => explore()} onDismiss={ideas.clearError} />}
           {shortlist.length > 0 && (
             <ViewToggle
               view={view}
@@ -185,47 +192,48 @@ export default function IdeasStep(): React.ReactElement {
             />
           )}
           {view === "shortlist" ? (
-            <ShortlistView items={shortlist} renderCard={(item) => card(item, false, true)} />
+            <ShortlistView items={shortlist} renderCard={card} />
           ) : (
-            <AllIdeas
-              options={ideas.options}
-              freshCount={ideas.freshCount}
-              newCount={ideas.newCount}
-              isGenerating={ideas.isGenerating}
-              hasError={Boolean(ideas.error)}
-              renderCard={card}
-            />
+            <FuturesGrid ideas={ideas} renderCard={card} />
           )}
-        </section>
+        </div>
+        <p className="sr-only" aria-live="polite">
+          {liveStatus(ideas.isGenerating, ideas.freshCount, ideas.options.length)}
+        </p>
+      </section>
 
-        <aside className="lg:sticky lg:top-28 lg:col-start-1 lg:row-start-2 lg:self-start">
-          <RefinePanel
-            guidance={ideas.guidance}
-            onGuidance={ideas.setGuidance}
-            onSteer={ideas.steer}
-            onGenerate={ideas.generateMore}
-            busy={ideas.isGenerating}
-            hasIdeas={ideas.options.length > 0}
-            onClear={ideas.options.length > kept.length ? clearIdeas : undefined}
-          />
-          <SharpenCard section={firstIncompleteSection(ikigai.answers)} />
-        </aside>
-      </div>
+      <details className="mx-auto mt-6 max-w-xl">
+        <summary className="cursor-pointer py-3 text-center font-medium text-primary">
+          Looking for something different?
+        </summary>
+        <RefinePanel
+          guidance={ideas.guidance}
+          onGuidance={ideas.setGuidance}
+          onSteer={explore}
+          onGenerate={() => explore()}
+          busy={ideas.isGenerating}
+          hasIdeas={ideas.options.length > 0}
+          onClear={ideas.options.length > kept.length ? clearIdeas : undefined}
+        />
+        <SharpenCard section={firstIncompleteSection(ikigai.answers)} />
+      </details>
 
       <div data-bottom-bar="always" className="fixed inset-x-0 bottom-14 z-30 border-t border-border bg-background/95 backdrop-blur sm:bottom-0">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
-          <ButtonLink href="/ikigai-finder?step=4" variant="ghost">
+          <ButtonLink href="/ikigai-finder?step=4" variant="ghost" className="px-2">
             <ArrowLeft className="size-4" aria-hidden="true" /> Answers
           </ButtonLink>
+          {selected && <p className="hidden min-w-0 truncate text-sm sm:block">Your choice: {selected.future?.title || displayStatement(selected.ikigai)}</p>}
           <Button
             size="lg"
+            className="max-xs:px-3 max-xs:text-sm"
             onClick={handleContinue}
             disabled={!selected || ideas.isGenerating}
             isLoading={isSaving}
             loadingText="Saving…"
             rightIcon={<ArrowRight className="size-4" aria-hidden="true" />}
           >
-            {selected ? "See my insights" : "Select a statement"}
+            {selected ? "See my insights" : "Choose a future"}
           </Button>
         </div>
       </div>
@@ -320,34 +328,68 @@ function ViewToggle({ view, onView, counts, onBlend, busy }: {
   );
 }
 
-function ShortlistView({ items, renderCard }: { items: IkigaiData[]; renderCard: (item: IkigaiData) => React.ReactNode }) {
+function ShortlistView({ items, renderCard }: { items: IkigaiData[]; renderCard: (item: IkigaiData, index: number) => React.ReactNode }) {
   return (
     <div className="space-y-4">
-      {items.length > 1 && <ShortlistCompare items={items} />}
-      <ul className="space-y-4">{items.map(renderCard)}</ul>
+      <ul className={cardGrid}>{items.map(renderCard)}</ul>
+      {items.length > 1 && (
+        <details>
+          <summary className="cursor-pointer py-3 text-sm font-medium text-primary">Compare estimated scores</summary>
+          <ShortlistCompare items={items} />
+        </details>
+      )}
     </div>
   );
 }
 
-function AllIdeas({ options, freshCount, newCount, isGenerating, hasError, renderCard }: {
-  options: IkigaiData[];
-  freshCount: number;
-  newCount: number;
-  isGenerating: boolean;
-  hasError: boolean;
-  renderCard: (item: IkigaiData, isNew: boolean) => React.ReactNode;
+function FuturesHeader({ first, waiting, onExplore }: {
+  first?: IkigaiData;
+  waiting: boolean;
+  onExplore: () => void;
 }) {
-  if (options.length === 0 && !isGenerating && !hasError) return <EmptyIdeas />;
+  const thread = first?.future?.thread;
+  return (
+    <header className="mx-auto max-w-3xl py-8 text-center sm:py-10">
+      <Eyebrow className="flex items-center justify-center gap-3 before:h-px before:w-10 before:bg-paid after:h-px after:w-10 after:bg-paid">
+        {waiting ? "Connecting your answers" : thread ? "A thread in your answers" : "Your possible futures"}
+      </Eyebrow>
+      <h1 id="futures-heading" aria-live="polite" className="mt-3 font-display text-2xl font-medium leading-tight tracking-tight wrap-anywhere sm:text-3xl">
+        {waiting ? "Looking for what draws you in…" : thread || "Which direction feels like you?"}
+      </h1>
+      <p className="mt-4 text-muted-foreground">
+        {thread && !waiting ? "Which future feels like you? " : ""}Pick one to explore. You can change your mind.
+      </p>
+      {first && !first.future && !waiting && (
+        <Button variant="secondary" className="mt-4" onClick={onExplore}>
+          Explore three new futures
+        </Button>
+      )}
+    </header>
+  );
+}
+
+function FuturesGrid({ ideas, renderCard }: {
+  ideas: ReturnType<typeof useIdeaList>;
+  renderCard: (item: IkigaiData, index: number) => React.ReactNode;
+}) {
+  const { options, isGenerating, freshCount, error } = ideas;
+  if (!options.length && !isGenerating) return error ? null : <EmptyIdeas />;
+  const count = isGenerating ? freshCount : freshCount || FUTURES_PER_RUN;
+  const earlier = options.slice(count);
   return (
     <>
-      <ul className="space-y-4">
-        {options.slice(0, freshCount).map((item) => renderCard(item, newCount > 0))}
-        {isGenerating && (options.length === 0 ? [0, 1, 2] : [0]).map((i) => <StatementSkeleton key={`s${i}`} />)}
-        {options.slice(freshCount).map((item) => renderCard(item, false))}
+      <ul className={cardGrid}>
+        {options.slice(0, count).map(renderCard)}
+        {isGenerating && ["first", "second", "third"].slice(count).map((slot) => <StatementSkeleton key={slot} />)}
       </ul>
-      <p className="sr-only" aria-live="polite">
-        {liveStatus(isGenerating, newCount, options.length)}
-      </p>
+      {count > 0 && earlier.length > 0 && (
+        <details className="mt-6">
+          <summary className="cursor-pointer py-3 text-center font-medium text-primary">
+            Earlier ideas ({earlier.length})
+          </summary>
+          <ul className={cardGrid}>{earlier.map(renderCard)}</ul>
+        </details>
+      )}
     </>
   );
 }

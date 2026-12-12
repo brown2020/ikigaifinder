@@ -137,7 +137,7 @@ const jsonLd = {
       },
       featureList: [
         "Four-question quick start, no sign-up needed",
-        "Personal ikigai statements scored on passion, mission, vocation, and profession",
+        "Three possible futures with personal ikigai statements and everyday moments",
         "Personal insights report with first steps for the week",
         "Personal ikigai map in your own words",
         "Shareable ikigai card in square, story, and wide sizes",

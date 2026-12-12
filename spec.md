@@ -22,7 +22,7 @@ Help a person move from "I don't know what my purpose is" to **a small set of co
 
 1. **Reflect** — answer a multi-step questionnaire about loves, skills, what the world needs, and what one could be paid for. No account is needed to start; answers stay on the device.
 2. **Sign in** — Google, email/password, or email-link ("magic link") via Firebase Auth, asked for when the visitor wants to see ideas. Guest answers carry into the account.
-3. **Generate** — OpenAI (`gpt-6.1-sol`) streams ~10 candidate ikigai statements, each scored on Passion, Profession, Vocation, Mission, and Overall Compatibility.
+3. **Generate** — OpenAI (`gpt-6.1-sol`) streams three possible futures in one request, beginning with a personal observation connecting the answers.
 4. **Choose** — the user selects a preferred statement, saved to their profile.
 5. **Illustrate** — generate an AI cover image (OpenAI `gpt-image-2.5-flare`), stored in Firebase Storage.
 6. **Share** — opt in to a public page (`/ikigai/[id]`), share to social networks, and download a card image.
@@ -50,6 +50,7 @@ The quick path is reflection → personal purpose map → sign in for AI ideas �
 - **Questionnaire:** four parts (one per circle) driven by `src/constants/questions.ts`, deep-linkable via `?step=1-4`, saved on every step.
 - **Quick reflection:** `/ikigai-finder/quick` shows one prompt at a time. A watercolor map fills with excerpts from the person's own words. After four answers, they can explore Passion, Mission, Vocation, and Profession as pairs of answers with imagination prompts, or edit any answer. This map works without an account or AI call and is separate from the report's generated keywords. Returning visitors resume at the first unfinished prompt or the completed map.
 - **Ikigai generation:** server action `src/lib/generateIkigai.ts` (`TEXT_MODEL` in `src/constants/ai.ts`, low reasoning effort) using structured output (Zod schema, `Output.array`), streamed per completed statement via `@ai-sdk/rsc`, with validation, sanitization, rate limiting, and an "avoid these" list so "Generate more" returns new angles. Users can steer with guidance and edit the chosen statement's wording.
+- **Possible futures:** each new option carries `future` metadata (shared thread, role title, why it might fit and a moment to picture). “This feels like me” selects, “Almost” opens the wording editor with optional variations, and “Not quite” sets the card aside temporarily with Undo. Selection is saved on continuing to Insights. Scores are tucked into the optional shortlist comparison and remain on Insights and the dashboard. Older saved options work without regeneration. The public summary does not include the new metadata.
 - **Selection & persistence:** chosen statement, answers, and guidance saved under `ikigaiUsers/{uid}/ikigai/main` (`src/services/ikigaiService.ts`).
 - **Image generation:** server action `src/lib/generateImage.ts` calls OpenAI image generation through the AI SDK (one attempt, no retries), uploads to Firebase Storage (`generated/{uid}/...`), returns a same-origin `/api/media` URL, and records a cover in history.
 - **Sharing:** `PATCH /api/ikigai/sharing` toggles `ikigaiSharableUrl`; the public page at `app/ikigai/[id]` reads a minimal summary (cover, statement, map words) through the Admin SDK only when sharable; `firestore.rules` never allows public client reads; social buttons + `html2canvas` download.
@@ -202,7 +203,7 @@ Product-oriented, ordered by impact and dependency. Each item is sized for one c
 
 ### M20 — New ideas first — DONE
 - **User value:** after "Generate more", a steer, or "More like this", the new statements appear at the top instead of below a long list.
-- **Implemented:** `mergeIkigaiLists` puts unseen statements ahead of the current list. The ideas step marks the latest batch with a "New" badge, shows the loading placeholder beside it, scrolls the list back into view when a batch starts from further down the page, and announces how many were added. Only the newest 20 statements (`recentStatements`) are sent as "avoid these", so long idea lists never exceed the server's limit; older repeats are still dropped on the client.
+- **Implemented:** `mergeIkigaiLists` puts unseen statements ahead of the current list. The ideas step shows the latest batch first, folds older ideas under “Earlier ideas”, scrolls the list back into view, and announces how many were added. Only the newest 20 statements (`recentStatements`) are sent as "avoid these", so long idea lists never exceed the server's limit; older repeats are still dropped on the client.
 
 ### M21 — Findable, and clear about how it works — DONE
 - **User value:** search engines can find and describe the public pages, and visitors get straight answers about cost, accounts, privacy, and AI before they start.

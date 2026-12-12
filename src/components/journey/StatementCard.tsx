@@ -1,142 +1,177 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Pencil, Shuffle, Star } from "lucide-react";
+import Image from "next/image";
+import { useId, useState } from "react";
+import { Check, Heart, Shuffle, Star, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { fieldClasses } from "@/components/ui/styles";
-import ScoreBars, { OverallBadge } from "@/components/ikigai/ScoreBars";
 import { displayStatement } from "@/utils/ikigaiList";
 import { cn } from "@/utils/cn";
 import type { IkigaiData } from "@/types";
 
 interface StatementCardProps {
   item: IkigaiData;
+  index: number;
   selected: boolean;
   onSelect: () => void;
-  onEdit: (text: string) => void;
-  /** Asks for new statements close to this one. */
+  onDeselect: () => void;
+  onEdit: (text: string) => boolean;
   onMoreLikeThis?: () => void;
-  shortlisted?: boolean;
-  onToggleShortlist?: () => void;
-  busy?: boolean;
-  /** Part of the batch that just arrived. */
-  isNew?: boolean;
+  shortlisted: boolean;
+  onToggleShortlist: () => void;
+  busy: boolean;
 }
 
-const footerButton =
-  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+const landscapes = ["valley", "coast", "peaks"];
 
 export default function StatementCard({
-  item,
-  selected,
-  onSelect,
-  onEdit,
-  onMoreLikeThis,
-  shortlisted = false,
-  onToggleShortlist,
-  busy,
-  isNew = false,
+  item, index, selected, onSelect, onDeselect, onEdit, onMoreLikeThis, shortlisted, onToggleShortlist, busy,
 }: StatementCardProps) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [mode, setMode] = useState<"reading" | "editing" | "passed">("reading");
+  const id = useId();
+  const { future } = item;
+  const statement = displayStatement(item.ikigai);
+  const passed = mode === "passed" && !selected;
 
   return (
     <li
+      aria-labelledby={id}
       className={cn(
-        "rounded-2xl border bg-card transition-[border-color,box-shadow] duration-200 animate-rise",
-        selected
-          ? "border-primary shadow-[0_0_0_3px_rgba(184,64,26,0.15)]"
-          : "border-border hover:border-border-strong"
+        "relative flex min-w-0 animate-rise flex-col overflow-hidden rounded-3xl border bg-card transition-colors",
+        selected ? "border-primary ring-2 ring-primary/20" : "border-border",
+        passed && "self-start bg-muted"
       )}
     >
-      {editing ? (
-        <div className="p-5 sm:p-6">
-          <label htmlFor="edit-statement" className="text-sm font-medium">
-            Edit your statement
-          </label>
-          <textarea
-            id="edit-statement"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            maxLength={400}
-            autoFocus
-            className={cn(fieldClasses, "mt-2 min-h-24 py-3 font-display text-lg leading-snug [field-sizing:content]")}
-          />
-          <div className="mt-3 flex justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              disabled={draft.trim().length < 10}
-              onClick={() => {
-                onEdit(draft.trim());
-                setEditing(false);
-              }}
-            >
-              Save wording
+      <Image
+        src={`/assets/future-${landscapes[index % landscapes.length]}.webp`}
+        width={900}
+        height={270}
+        alt=""
+        unoptimized
+        className={cn("max-h-32 w-full object-cover", passed && "opacity-50")}
+      />
+      <button
+        type="button"
+        title={shortlisted ? "Remove from shortlist" : "Add to shortlist"}
+        aria-label="Shortlist"
+        aria-pressed={shortlisted}
+        onClick={onToggleShortlist}
+        className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-card/90 shadow-sm hover:bg-card focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <Star className={cn("size-5", shortlisted && "fill-primary text-primary")} aria-hidden="true" />
+      </button>
+      <div className="flex flex-1 flex-col px-5 pb-3 pt-5 wrap-anywhere sm:px-6">
+        <h3 id={id} className="font-display text-2xl font-semibold tracking-tight">
+          {future?.title || statement}
+        </h3>
+        {passed ? (
+          <div className="mt-2 flex items-center justify-between text-sm text-muted-foreground">
+            Not quite
+            <Button variant="ghost" size="sm" onClick={() => setMode("reading")}>
+              <Undo2 className="size-4" aria-hidden="true" /> Undo
             </Button>
           </div>
-        </div>
-      ) : (
-        <>
-          <button
-            type="button"
-            onClick={onSelect}
-            aria-pressed={selected}
-            className="flex w-full gap-4 rounded-2xl p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-6 sm:p-6"
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "mt-1 grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors",
-                selected ? "border-primary bg-primary text-primary-foreground" : "border-border-strong"
-              )}
-            >
-              {selected && <Check className="size-3.5" strokeWidth={3} />}
-            </span>
-            <span className="min-w-0 flex-1">
-              {isNew && (
-                <span className="mb-2 inline-flex rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary-hover">
-                  New
-                </span>
-              )}
-              <span className="block font-display text-lg leading-snug sm:text-xl">
-                {displayStatement(item.ikigai)}
-              </span>
-              <ScoreBars scores={item} className="mt-5" />
-            </span>
-            <OverallBadge value={item.OverallCompatibility} className="hidden sm:flex" />
-          </button>
-          {(selected || onToggleShortlist) && (
-            <div className="flex flex-wrap justify-end gap-1 border-t border-border px-4 py-2">
-              {onToggleShortlist && (
-                <button type="button" onClick={onToggleShortlist} aria-pressed={shortlisted} className={cn(footerButton, "mr-auto")}>
-                  <Star className={cn("size-3.5", shortlisted && "fill-current")} aria-hidden="true" />
-                  {shortlisted ? "Shortlisted" : "Shortlist"}
-                </button>
-              )}
-              {selected && onMoreLikeThis && (
-                <button type="button" onClick={onMoreLikeThis} disabled={busy} className={footerButton}>
-                  <Shuffle className="size-3.5" aria-hidden="true" /> More like this
-                </button>
-              )}
-              {selected && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraft(displayStatement(item.ikigai));
-                    setEditing(true);
-                  }}
-                  className={footerButton}
-                >
-                  <Pencil className="size-3.5" aria-hidden="true" /> Edit wording
-                </button>
-              )}
-            </div>
-          )}
-        </>
-      )}
+        ) : mode === "editing" ? (
+          <EditStatement
+            statement={statement}
+            onCancel={() => setMode("reading")}
+            onSave={(text) => { if (onEdit(text)) setMode("reading"); }}
+            onMoreLikeThis={onMoreLikeThis}
+            busy={busy}
+          />
+        ) : (
+          <>
+            {future && (
+              <>
+                <p className="mt-2 font-medium">{statement}</p>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{future.why}</p>
+                <details className="mt-3 text-sm">
+                  <summary className="cursor-pointer rounded py-2 font-medium text-primary focus-visible:outline-2 focus-visible:outline-ring">
+                    Picture a moment
+                  </summary>
+                  <p className="font-display text-base italic leading-relaxed">{future.moment}</p>
+                </details>
+              </>
+            )}
+            <Reactions
+              selected={selected}
+              busy={busy}
+              onToggle={selected ? onDeselect : onSelect}
+              onEdit={() => setMode("editing")}
+              onPass={() => setMode("passed")}
+              onMoreLikeThis={onMoreLikeThis}
+            />
+          </>
+        )}
+      </div>
     </li>
+  );
+}
+
+function Reactions({ selected, busy, onToggle, onEdit, onPass, onMoreLikeThis }: {
+  selected: boolean;
+  busy: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
+  onPass: () => void;
+  onMoreLikeThis?: () => void;
+}) {
+  const Icon = selected ? Check : Heart;
+  return (
+    <div className="mt-auto pt-5">
+      <Button fullWidth variant={selected ? "primary" : "secondary"} aria-pressed={selected} onClick={onToggle}>
+        <Icon className="size-4" aria-hidden="true" />
+        This feels like me
+      </Button>
+      <div className="mt-1 flex flex-wrap justify-center">
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onEdit}>
+          {selected ? "Edit wording" : "Almost"}
+        </Button>
+        {selected ? onMoreLikeThis && (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={onMoreLikeThis}>More like this</Button>
+        ) : (
+          <Button size="sm" variant="ghost" onClick={onPass}>Not quite</Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function focusDraft(field: HTMLTextAreaElement | null) {
+  field?.focus();
+}
+
+function EditStatement({ statement, onSave, onCancel, onMoreLikeThis, busy }: {
+  statement: string;
+  onSave: (text: string) => void;
+  onCancel: () => void;
+  onMoreLikeThis?: () => void;
+  busy: boolean;
+}) {
+  const [draft, setDraft] = useState(statement);
+  const id = useId();
+  return (
+    <div className="mt-4">
+      <label htmlFor={id} className="text-sm font-medium">What would make this feel more like you?</label>
+      <textarea
+        id={id}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        maxLength={400}
+        ref={focusDraft}
+        className={cn(fieldClasses, "mt-2 min-h-28 py-3 [field-sizing:content]")}
+      />
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
+        <Button size="sm" disabled={busy || draft.trim().length < 10} onClick={() => onSave(draft.trim())}>
+          Use this wording
+        </Button>
+      </div>
+      {onMoreLikeThis && (
+        <Button fullWidth variant="ghost" className="mt-3" onClick={onMoreLikeThis} disabled={busy}>
+          <Shuffle className="size-4" aria-hidden="true" /> More like the original
+        </Button>
+      )}
+    </div>
   );
 }

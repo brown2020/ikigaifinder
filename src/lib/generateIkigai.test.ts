@@ -52,6 +52,21 @@ function elementStreamOf(...elements: unknown[]) {
 }
 
 const questions = [{ id: "passion", questions: [{ question: "What do you love?", answer: ["Teaching"] }] }];
+const future = {
+  thread: "You might enjoy seeing someone use what you taught them.",
+  title: "The Workshop Teacher",
+  why: "A workshop gives you the hands-on teaching time you love.",
+  moment: "You pass the tools to a student as they finish their first chair.",
+};
+const element = {
+  ...future,
+  statement: "my ikigai is to teach people to build useful things",
+  passion: 80,
+  mission: 70,
+  vocation: 60,
+  profession: 75,
+  overall: 72,
+};
 
 describe("generateIkigai server action", () => {
   beforeEach(() => {
@@ -82,16 +97,7 @@ describe("generateIkigai server action", () => {
 
   it("streams a normalized statement and keeps the configured text model", async () => {
     requireAuth.mockResolvedValue({ uid: "happy-user" });
-    streamText.mockReturnValue(
-      elementStreamOf({
-        statement: "my ikigai is to teach people to build useful things",
-        passion: 80,
-        mission: 70,
-        vocation: 60,
-        profession: 75,
-        overall: 72,
-      })
-    );
+    streamText.mockReturnValue(elementStreamOf(element));
 
     const stream = await generateIkigai(questions, "keep it concrete");
     const result = await (stream as unknown as Promise<StreamResult>);
@@ -100,6 +106,7 @@ describe("generateIkigai server action", () => {
     expect(result.updates.at(-1)).toEqual([
       {
         ikigai: "My ikigai is to teach people to build useful things",
+        future,
         Passion: 80,
         Mission: 70,
         Vocation: 60,
@@ -112,6 +119,20 @@ describe("generateIkigai server action", () => {
       model: { id: TEXT_MODEL },
       providerOptions: TEXT_PROVIDER_OPTIONS,
     });
+  });
+
+  it("streams at most three futures with one shared observation in a single call", async () => {
+    requireAuth.mockResolvedValue({ uid: "futures-user" });
+    const others = ["coach nurses", "lead nature walks", "teach music"].map((action) => ({
+      ...element, thread: null, statement: `My ikigai is to ${action}`, title: action,
+    }));
+    streamText.mockReturnValue(elementStreamOf(element, ...others));
+    const result = await generateIkigai(questions) as unknown as StreamResult;
+    expect(streamText).toHaveBeenCalledTimes(1);
+    expect(streamText.mock.calls[0][0].prompt).toContain("exactly 3");
+    expect(result.updates.map((batch) => batch.length)).toEqual([1, 2, 3]);
+    expect(result.updates.at(-1)?.map((item) => item.future?.title)).toEqual([future.title, "coach nurses", "lead nature walks"]);
+    expect(result.updates.flat().every((item) => item.future?.thread === future.thread)).toBe(true);
   });
 
   it("tells the reader when the model returns no statements", async () => {

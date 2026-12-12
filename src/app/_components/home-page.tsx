@@ -16,7 +16,7 @@ const STEPS = [
   },
   {
     title: "Choose",
-    body: "AI drafts ikigai statements from your own words and shows how strongly each one draws on every overlap. Steer it, edit it, pick one.",
+    body: "See what connects your answers. Picture three possible futures, then put the one that feels right into your own words.",
   },
   {
     title: "Keep it close",

@@ -9,14 +9,17 @@ import { IKIGAI_SYSTEM_PROMPT } from "@/constants/systemPrompt";
 import { requireAuth } from "@/lib/auth/session-server";
 import { rateLimitAI } from "./rateLimit";
 import { generateIkigaiSchema, sanitizeInput } from "./validation";
+import { FUTURES_PER_RUN } from "@/utils/ikigaiList";
 import type { IkigaiData } from "@/types";
 import type { QuestionSection } from "@/utils/promptUtils";
 
-const STATEMENTS_PER_RUN = 5;
-
 const score = z.number().int().min(0).max(100);
 const statementSchema = z.object({
-  statement: z.string().describe('One plain sentence of 10 to 22 words starting with "My ikigai is to"'),
+  thread: z.string().trim().min(1).max(360).nullable(),
+  title: z.string().trim().min(1).max(60),
+  statement: z.string().trim().min(10).max(400).describe('One plain sentence of 10 to 22 words starting with "My ikigai is to"'),
+  why: z.string().trim().min(1).max(240),
+  moment: z.string().trim().min(1).max(260),
   passion: score,
   mission: score,
   vocation: score,
@@ -24,9 +27,10 @@ const statementSchema = z.object({
   overall: score,
 });
 
-function toIkigaiData(s: z.infer<typeof statementSchema>): IkigaiData {
+function toIkigaiData(s: z.infer<typeof statementSchema>, thread: string): IkigaiData {
   return {
     ikigai: s.statement.trim().replace(/^my ikigai is to\s*/i, "My ikigai is to "),
+    future: { thread, title: s.title, why: s.why, moment: s.moment },
     Passion: s.passion,
     Mission: s.mission,
     Vocation: s.vocation,
@@ -83,7 +87,7 @@ export async function generateIkigai(
     cleanGuidance && `Guidance from the person (highest priority, follow it closely): ${cleanGuidance}`,
     avoid.length > 0 &&
       `They have already seen these statements. Do not repeat them; take fresh angles still grounded in their answers:\n${avoid.map((s) => `- ${s}`).join("\n")}`,
-    `Write ${STATEMENTS_PER_RUN} new, distinct ikigai statements. Keep each one short and plain: one clear idea, no tacked-on clauses.`,
+    `Write exactly ${FUTURES_PER_RUN} distinct possible futures. Begin the first with the thread connecting their answers.`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -101,9 +105,13 @@ export async function generateIkigai(
       });
 
       const collected: IkigaiData[] = [];
+      let thread = "";
       for await (const element of result.elementStream) {
-        collected.push(toIkigaiData(element));
+        // Keep the observation with each option so deduping or clearing the first can't lose it.
+        thread ||= element.thread ?? "";
+        collected.push(toIkigaiData(element, thread));
         stream.update([...collected]);
+        if (collected.length === FUTURES_PER_RUN) break;
       }
       if (collected.length === 0) {
         throw new Error("No statements were generated");
