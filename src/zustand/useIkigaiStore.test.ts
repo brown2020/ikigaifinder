@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { saveJourney } from "@/lib/saveJourney";
 import { saveNextStep } from "@/lib/saveNextStep";
 import { defaultIkigai } from "@/services/ikigaiService";
 import { useAuthStore } from "./useAuthStore";
@@ -10,6 +11,7 @@ const { setDoc, getDoc, updatedAt } = vi.hoisted(() => ({
   updatedAt: { seconds: 123, nanoseconds: 0 },
 }));
 
+vi.mock("@/lib/saveJourney", () => ({ saveJourney: vi.fn() }));
 vi.mock("@/lib/saveNextStep", () => ({ saveNextStep: vi.fn() }));
 vi.mock("@/firebase/firebaseClient", () => ({
   loadFirestore: async () => ({
@@ -35,6 +37,7 @@ const experiment = {
 describe("ikigai saves", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(saveJourney).mockResolvedValue("saved");
     useAuthStore.setState({ uid: "alex" });
     resetIkigai();
   });
@@ -47,9 +50,8 @@ describe("ikigai saves", () => {
     });
     const changes = { id: "stale", ikigaiOptions: [], ikigaiSelected: null, ikigaiSharableUrl: false, ikigaiExperiment: experiment };
     expect(await updateIkigai(changes)).toBe(true);
-    expect(setDoc).toHaveBeenCalledWith(
-      path, { ikigaiOptions: [], ikigaiSelected: null, updatedAt }, { merge: true }
-    );
+    expect(saveJourney).toHaveBeenCalledWith("alex", { ikigaiOptions: [], ikigaiSelected: null });
+    expect(setDoc).not.toHaveBeenCalled();
     expect(useIkigaiStore.getState().ikigaiData).toMatchObject({
       ikigaiCoverImage: "cover", ikigaiSharableUrl: true,
     });
@@ -80,7 +82,16 @@ describe("ikigai saves", () => {
     expect(useIkigaiStore.getState().ikigaiData).toEqual(defaultIkigai);
   });
 
-  it("adopts a guest draft without rewriting the account's other progress", async () => {
+  it("does not retry rejected or unauthenticated protected writes through the client", async () => {
+    vi.mocked(saveJourney).mockResolvedValueOnce("rejected").mockResolvedValueOnce("no-session");
+    expect(await updateIkigai({ answers: defaultIkigai.answers })).toBe(false);
+    expect(await updateIkigai({ ikigaiSelected: selection })).toBe(false);
+    expect(setDoc).not.toHaveBeenCalled();
+    expect(useIkigaiStore.getState().ikigaiData.ikigaiSelected).toBeNull();
+  });
+
+  it("adopts a guest draft while the session cookie is still being established", async () => {
+    vi.mocked(saveJourney).mockResolvedValueOnce("no-session");
     const answers = structuredClone(defaultIkigai.answers);
     answers[0].questions[0].answer = ["Biking"];
     const removeItem = vi.fn();
@@ -114,12 +125,12 @@ describe("ikigai saves", () => {
     expect(saved.ikigaiCoverImage).toBe("new card");
     expect(saved.answers[0].questions[0].answer).toEqual(["Biking"]);
     expect(saved.answers[1].questions[0].answer).toEqual(["Teaching"]);
-    expect(setDoc).toHaveBeenLastCalledWith(path, { answers: saved.answers, updatedAt }, { merge: true });
+    expect(saveJourney).toHaveBeenLastCalledWith("alex", { answers: saved.answers });
   });
 
   it("stays busy until the last foreground write settles and ignores rejected changes", async () => {
-    const write = Promise.withResolvers<void>();
-    setDoc.mockReturnValueOnce(write.promise);
+    const write = Promise.withResolvers<"saved">();
+    vi.mocked(saveJourney).mockReturnValueOnce(write.promise);
     const saving = updateIkigai({ ikigaiGuidance: "Outdoors" });
     expect(await updateIkigai({ ikigaiImage: "lake" })).toBe(true);
     expect(selectIsSaving(useIkigaiStore.getState())).toBe(true);
@@ -130,13 +141,13 @@ describe("ikigai saves", () => {
   });
 
   it("ignores an acknowledgement after sign-out", async () => {
-    const write = Promise.withResolvers<void>();
-    setDoc.mockReturnValueOnce(write.promise);
+    const write = Promise.withResolvers<"saved">();
+    vi.mocked(saveJourney).mockReturnValueOnce(write.promise);
     const saving = updateIkigai({ ikigaiGuidance: "Outdoors" });
-    await vi.waitFor(() => expect(setDoc).toHaveBeenCalled());
+    await vi.waitFor(() => expect(saveJourney).toHaveBeenCalled());
     useAuthStore.getState().clearAuthDetails();
     resetIkigai();
-    write.resolve();
+    write.resolve("saved");
     expect(await saving).toBe(false);
     expect(useIkigaiStore.getState().ikigaiData).toEqual(defaultIkigai);
     expect(selectIsSaving(useIkigaiStore.getState())).toBe(false);

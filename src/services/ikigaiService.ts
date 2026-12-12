@@ -2,6 +2,7 @@ import { loadFirestore } from "@/firebase/firebaseClient";
 import { canonicalStoredImage } from "@/utils/mediaSrc";
 import { STEPPER_QUESTIONS_JSON } from "@/constants/questions";
 import { IkigaiUpdateError } from "@/lib/errors";
+import { saveJourney } from "@/lib/saveJourney";
 import type { Ikigai, IkigaiUpdate, QuestionStep, ImagePromptData } from "@/types";
 
 const ikigaiDocPath = (uid: string) => `ikigaiUsers/${uid}/ikigai/main`;
@@ -66,17 +67,26 @@ export async function fetchIkigaiData(uid: string): Promise<Ikigai> {
 export async function updateIkigaiData(uid: string, changes: IkigaiUpdate): Promise<Partial<Ikigai>> {
   if (!uid) throw new Error("User ID is required to update ikigai data");
 
-  const { db, doc, setDoc, Timestamp } = await loadFirestore();
-  const patch: Partial<Ikigai> = { ...changes, updatedAt: Timestamp.now() };
+  const patch: Partial<Ikigai> = { ...changes };
   // A spread object can carry extra fields managed by separate server writes.
   delete patch.id;
   delete patch.createdAt;
+  delete patch.updatedAt;
   delete patch.ikigaiSharableUrl;
   delete patch.ikigaiExperiment;
   if (changes.answers) patch.answers = withStoredAnswers(changes.answers);
 
   try {
-    await setDoc(doc(db, ikigaiDocPath(uid)), patch, { merge: true });
+    const result = await saveJourney(uid, patch);
+    if (result === "no-session" && patch.answers &&
+        Object.keys(patch).every((key) => ["answers", "ikigaiOptions", "ikigaiSelected"].includes(key)) &&
+        !patch.ikigaiOptions?.length && !patch.ikigaiSelected) {
+      // Public questionnaires can adopt a guest draft before the session cookie is ready.
+      const { db, doc, setDoc, Timestamp } = await loadFirestore();
+      await setDoc(doc(db, ikigaiDocPath(uid)), { ...patch, updatedAt: Timestamp.now() }, { merge: true });
+    } else if (result !== "saved") {
+      throw new Error("Journey update rejected");
+    }
     return patch;
   } catch (error) {
     throw new IkigaiUpdateError("Failed to update ikigai data", error);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateIkigaiSchema } from "@/lib/validation";
-import { AVOID_LIST_LIMIT, displayStatement, isSameStatement, mergeIkigaiLists, recentStatements, shownStatement } from "./ikigaiList";
+import { AVOID_LIST_LIMIT, displayStatement, isSameStatement, mergeIkigaiLists, recentIdeas, recentStatements, shownStatement } from "./ikigaiList";
 import type { IkigaiData } from "@/types";
 
 const make = (ikigai: string, n = 50): IkigaiData => ({
@@ -37,6 +37,30 @@ describe("mergeIkigaiLists", () => {
 
   it("ignores empty statements", () => {
     expect(mergeIkigaiLists([], [make("  ")])).toHaveLength(0);
+  });
+});
+
+describe("recentIdeas", () => {
+  it("keeps a full batch at the front after hundreds of refinements, even with 20 stars", () => {
+    const selected = make("My choice");
+    const original = make("My **original** future!");
+    const stars = Array.from({ length: 20 }, (_, i) => make(`Shortlisted ${i}`));
+    let list = [selected, original, ...stars];
+    for (let round = 0; round < 200; round++) {
+      const fresh = [1, 2, 3].map((i) => make(`Round ${round} idea ${i}`));
+      list = recentIdeas(mergeIkigaiLists(list, fresh), selected, stars, "my original future");
+      expect(list.length).toBeLessThanOrEqual(40);
+      expect(list.slice(0, 3)).toEqual(fresh);
+    }
+    expect(list).toHaveLength(40);
+    expect(list.slice(-22)).toEqual([selected, original, ...stars]);
+  });
+
+  it("does not discard anything until the limit and trims the oldest unpinned idea first", () => {
+    const list = Array.from({ length: 40 }, (_, i) => make(`Idea ${i}`));
+    expect(recentIdeas(list, null, [])).toBe(list);
+    const extra = make("Another idea");
+    expect(recentIdeas([...list, extra], extra, [extra])).toEqual([...list.slice(0, 39), extra]);
   });
 });
 

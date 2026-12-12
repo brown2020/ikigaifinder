@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeStatement } from "@/utils/ikigaiList";
+import { IDEA_LIMIT, normalizeStatement, SHORTLIST_LIMIT } from "@/utils/ikigaiList";
 
 export const portraitsSchema = z.array(z.strictObject({
   title: z.string().trim().min(1).max(60),
@@ -153,6 +153,53 @@ export const questionStepSchema = z.object({
     })
   ),
 });
+
+// Older options may predate the scores, role or qualities.
+const storedIdea = ikigaiDataSchema.partial().required({ ikigai: true }).extend({
+  future: z.object({
+    thread: z.string().max(360),
+    title: z.string().max(60),
+    qualities: z.array(z.string().max(24)).max(3).optional(),
+    why: z.string().max(240),
+    moment: z.string().max(260),
+  }).optional(),
+});
+
+const circle = z.enum(["love", "skill", "world", "paid"]);
+const storedReport = z.object({
+  statement: z.string().min(1).max(1000),
+  summary: z.string().max(800),
+  circles: z.array(z.object({ circle, insight: z.string().max(400), evidence: z.string().max(200) })).max(4),
+  growthEdge: z.object({ circle, advice: z.string().max(400) }),
+  firstSteps: reportStepsSchema,
+  paths: z.array(z.object({ title: z.string().max(80), why: z.string().max(240) })).max(5),
+  keywords: z.record(circle, z.array(z.string().max(18)).max(3)),
+});
+
+/** Only owner-editable fields. Sharing, experiments and timestamps have separate writers. */
+export const journeyPatchSchema = z.strictObject({
+  answers: z.array(z.object({
+    id: z.string().max(100),
+    questions: z.array(z.object({
+      id: z.string().max(100),
+      answer: z.array(z.string().max(2000)).max(10),
+    })).max(20),
+  })).max(8),
+  ikigaiOptions: z.array(storedIdea).max(IDEA_LIMIT),
+  ikigaiSelected: storedIdea.nullable(),
+  ikigaiSelectedAt: z.string().max(40).nullable(),
+  ikigaiHistory: z.array(storedIdea.extend({
+    chosenAt: z.string().max(40).nullable(),
+    replacedAt: z.string().max(40),
+  })).max(40),
+  ikigaiShortlist: z.array(storedIdea).max(SHORTLIST_LIMIT),
+  ikigaiGuidance: z.string().max(2000),
+  ikigaiImage: z.string().max(4096),
+  ikigaiCoverImage: z.string().max(4096),
+  ikigaiCardName: z.string().max(200),
+  ikigaiCardStatement: z.string().max(2000),
+  ikigaiReport: storedReport.nullable(),
+}).partial().refine((patch) => Object.keys(patch).length > 0);
 
 // ============================================================================
 // Validation Helpers

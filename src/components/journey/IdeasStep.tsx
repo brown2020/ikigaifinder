@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/Input";
 import { useIkigaiGenerator } from "@/hooks/use-ikigai-generator";
 import type { FutureRefinement } from "@/lib/validation";
 import { selectIsSaving, useIkigaiStore } from "@/zustand";
-import { displayStatement, FUTURES_PER_RUN, isSameStatement } from "@/utils/ikigaiList";
+import { displayStatement, FUTURES_PER_RUN, IDEA_LIMIT, isSameStatement, recentIdeas, SHORTLIST_LIMIT } from "@/utils/ikigaiList";
 import { REFINE_PRESETS } from "@/constants/questions";
 import { firstIncompleteSection, firstUnstartedSection, isSectionStarted } from "@/utils/journey";
 import { cn } from "@/utils/cn";
@@ -47,15 +47,16 @@ function StatementSkeleton() {
 
 /** Owns the idea list, streaming batches into it newest-first and remembering where the latest batch ends. */
 function useIdeaList(
-  answers: QuestionStep[],
-  initialOptions: IkigaiData[],
-  initialGuidance: string,
+  ikigai: Ikigai,
+  selected: IkigaiData | null,
+  shortlist: IkigaiData[],
   canStart: boolean,
   listRef: React.RefObject<HTMLElement | null>
 ) {
   const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
-  const [options, setOptions] = useState<IkigaiData[]>(initialOptions);
-  const [guidance, setGuidance] = useState(initialGuidance);
+  const { answers } = ikigai;
+  const [options, setOptions] = useState(ikigai.ikigaiOptions);
+  const [guidance, setGuidance] = useState(ikigai.ikigaiGuidance);
   const [batch, setBatch] = useState<{ previousCount: number; request: IdeaRequest } | null>(null);
   const { generate, isGenerating, error, clearError } = useIkigaiGenerator(setOptions);
   const autoStarted = useRef(false);
@@ -70,12 +71,17 @@ function useIdeaList(
       }
       const result = await generate({ answers, current, ...request });
       if (!result) return;
-      if (result.length > current.length) void trackJourney("futures_revealed");
+      const added = result.length - current.length;
+      if (added > 0) void trackJourney("futures_revealed");
+      const recent = recentIdeas(result, selected, shortlist, request.refinement?.statement);
+      // Once the list is full its length no longer tells us how many cards just arrived.
+      setBatch({ previousCount: recent.length - added, request });
+      setOptions(recent);
       // A card note or preset should never replace the person's saved general guidance.
-      const saved = await updateIkigai({ ikigaiOptions: result, ikigaiGuidance: guidance });
+      const saved = await updateIkigai({ ikigaiOptions: recent, ikigaiGuidance: guidance });
       if (!saved) toast.error("These ideas are visible here, but we couldn’t save them to your account.");
     },
-    [generate, answers, updateIkigai, listRef, guidance]
+    [generate, answers, updateIkigai, listRef, guidance, selected, shortlist]
   );
 
   useEffect(() => {
@@ -99,11 +105,14 @@ function useIdeaList(
     if (batch) void run(options, batch.request);
   };
 
-  const keepOnly = (kept: IkigaiData[]) => {
+  const keepOnly = async (kept: IkigaiData[]) => {
+    if (!(await updateIkigai({ ikigaiOptions: kept }))) {
+      toast.error("We couldn’t clear your ideas. Please try again.");
+      return;
+    }
     setOptions(kept);
     setBatch(null);
     clearError();
-    void updateIkigai({ ikigaiOptions: kept });
   };
 
   const freshCount = batch ? Math.max(0, options.length - batch.previousCount) : 0;
@@ -120,11 +129,11 @@ export default function IdeasStep(): React.ReactElement {
   const isSaving = useIkigaiStore(selectIsSaving);
   const missingSection = firstUnstartedSection(ikigai.answers);
   const listRef = useRef<HTMLElement>(null);
-  const ideas = useIdeaList(ikigai.answers, ikigai.ikigaiOptions, ikigai.ikigaiGuidance, !missingSection, listRef);
   const [selected, setSelected] = useState<IkigaiData | null>(() =>
     ikigai.ikigaiOptions.find((item) => isSameStatement(item, ikigai.ikigaiSelected)) ?? null
   );
   const [shortlist, setShortlist] = useState<IkigaiData[]>(ikigai.ikigaiShortlist ?? []);
+  const ideas = useIdeaList(ikigai, selected, shortlist, !missingSection, listRef);
   const [view, setView] = useState<"all" | "shortlist">("all");
 
   const isShortlisted = (item: IkigaiData) => shortlist.some((o) => isSameStatement(o, item));
@@ -143,11 +152,17 @@ export default function IdeasStep(): React.ReactElement {
     return true;
   };
 
-  const toggleShortlist = (item: IkigaiData) => {
-    const next = isShortlisted(item) ? shortlist.filter((o) => !isSameStatement(o, item)) : [...shortlist, item];
+  const toggleShortlist = async (item: IkigaiData) => {
+    const remove = isShortlisted(item);
+    if (!remove && shortlist.length >= SHORTLIST_LIMIT) {
+      return toast.error(`Your shortlist holds ${SHORTLIST_LIMIT} ideas. Unstar one to add another.`);
+    }
+    const next = remove ? shortlist.filter((o) => !isSameStatement(o, item)) : [...shortlist, item];
+    if (!(await updateIkigai({ ikigaiShortlist: next }))) {
+      return toast.error("We couldn’t update your shortlist. Please try again.");
+    }
     setShortlist(next);
     if (next.length === 0) setView("all");
-    void updateIkigai({ ikigaiShortlist: next });
   };
 
   const explore = (guidance?: string) => {
@@ -165,10 +180,9 @@ export default function IdeasStep(): React.ReactElement {
   const handleContinue = async () => {
     if (!selected) return;
     const ok = await updateIkigai({
-      ikigaiOptions: ideas.options,
       ikigaiSelected: selected,
       ikigaiGuidance: ideas.guidance,
-      ikigaiShortlist: shortlist,
+      ...editedIdeas(ikigai, ideas.options, selected, shortlist),
       ...selectionHistory(ikigai, selected),
     });
     if (!ok) return toast.error("We couldn't save your choice. Please try again.");
@@ -192,7 +206,7 @@ export default function IdeasStep(): React.ReactElement {
         ideas.refine(item, note);
       }}
       onMoreLikeThis={view === "shortlist" ? undefined : () => explore(`Write close variations of this statement, keeping its core idea but changing the audience, format, or scale: "${displayStatement(item.ikigai)}"`)}
-      busy={ideas.isGenerating}
+      busy={ideas.isGenerating || isSaving}
       shortlisted={isShortlisted(item)}
       onToggleShortlist={() => toggleShortlist(item)}
     />
@@ -219,7 +233,7 @@ export default function IdeasStep(): React.ReactElement {
               onView={setView}
               counts={{ all: ideas.options.length, shortlist: shortlist.length }}
               onBlend={shortlist.length > 1 ? blendShortlist : undefined}
-              busy={ideas.isGenerating}
+              busy={ideas.isGenerating || isSaving}
             />
           )}
           {view === "shortlist" ? (
@@ -242,7 +256,7 @@ export default function IdeasStep(): React.ReactElement {
           onGuidance={ideas.setGuidance}
           onSteer={explore}
           onGenerate={() => explore()}
-          busy={ideas.isGenerating}
+          busy={ideas.isGenerating || isSaving}
           hasIdeas={ideas.options.length > 0}
           onClear={ideas.options.length > kept.length ? clearIdeas : undefined}
         />
@@ -270,6 +284,14 @@ export default function IdeasStep(): React.ReactElement {
       </div>
     </div>
   );
+}
+
+/** Only send lists changed locally (e.g. a manual edit), not stale copies from another tab. */
+function editedIdeas(ikigai: Ikigai, options: IkigaiData[], selected: IkigaiData, shortlist: IkigaiData[]) {
+  return {
+    ...(options !== ikigai.ikigaiOptions && { ikigaiOptions: recentIdeas(options, selected, shortlist) }),
+    ...(shortlist !== ikigai.ikigaiShortlist && { ikigaiShortlist: shortlist }),
+  };
 }
 
 /** Choosing a different statement records when, and moves the previous one into history. */
@@ -449,6 +471,9 @@ function FuturesGrid({ ideas, selected, renderCard }: {
           <summary className="cursor-pointer py-3 text-center font-medium text-primary">
             Earlier ideas ({earlier.length})
           </summary>
+          <p className="mb-4 text-center text-sm text-muted-foreground">
+            We keep up to {IDEA_LIMIT} ideas here. Star the ones you want to keep as you explore.
+          </p>
           <ul className={cardGrid}>{earlier.map(renderCard)}</ul>
         </details>
       )}

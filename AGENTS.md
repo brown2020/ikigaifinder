@@ -90,7 +90,7 @@ env.sample                    # Required environment variables (copy to .env.loc
 - Four-part ikigai questionnaire (`src/constants/questions.ts`); section/question ids are persisted, and titles/labels always come from code.
 - Streaming OpenAI generation of three possible futures with a shared observation, titles, statements, reasons and everyday moments. Older statements have no `future` metadata. Scores remain available for comparison and insights.
 - “Refine this” sends one future and a one-off note through the same generator. Keep notes out of saved `ikigaiGuidance`, analytics, logs and exports. These are distinct from private next-step check-ins, which never go to AI.
-- Selection of a preferred statement, persisted per user in Firestore.
+- `ikigaiService.updateIkigaiData` calls `src/lib/saveJourney.ts` for session-verified, allowlisted field updates. Only questionnaire saves while awaiting a session cookie can use the owner-only Web SDK write. Keep the 40-idea and 20-star limits aligned with `firestore.rules`; selection, shortlist and choice history are independent of the rolling idea list.
 - AI cover-image generation (OpenAI) stored in Firebase Storage, with a cover history.
 - Public sharing toggle + public `/ikigai/[id]` page + social share buttons + downloadable card (`html2canvas`), with dynamic OG metadata when public.
 - Separate opt-in friend poll: `manageFriendPoll` verifies the owner; `/pick/[token]` reads only frozen portrait titles, qualities and statements. `POST /api/friend-vote` accepts anonymous votes. `_friendPolls/{uid}` is Admin-only under default-deny rules and included in account deletion. Keep invitation URLs out of analytics.

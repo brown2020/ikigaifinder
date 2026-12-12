@@ -56,6 +56,7 @@ export default function StatementCard({
         title={shortlisted ? "Remove from shortlist" : "Add to shortlist"}
         aria-label="Shortlist"
         aria-pressed={shortlisted}
+        disabled={busy}
         onClick={onToggleShortlist}
         className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-card/90 shadow-sm hover:bg-card focus-visible:outline-2 focus-visible:outline-ring"
       >

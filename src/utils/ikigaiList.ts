@@ -1,6 +1,9 @@
 import type { IkigaiData } from "@/types";
 
 export const FUTURES_PER_RUN = 3;
+// Mirror the per-document limits in firestore.rules.
+export const IDEA_LIMIT = 40;
+export const SHORTLIST_LIMIT = 20;
 
 export function normalizeStatement(text: string): string {
   return text
@@ -29,6 +32,25 @@ export function mergeIkigaiLists(current: IkigaiData[], incoming: IkigaiData[]):
     added.push(item);
   }
   return [...added, ...current];
+}
+
+/** Keep the newest ideas in order, reserving space for the selection, stars and refinement source. */
+export function recentIdeas(
+  ideas: IkigaiData[],
+  selected: IkigaiData | null,
+  shortlist: IkigaiData[],
+  source?: string
+): IkigaiData[] {
+  if (ideas.length <= IDEA_LIMIT) return ideas;
+  const pinned = new Set(shortlist.slice(0, SHORTLIST_LIMIT).map((item) => normalizeStatement(item.ikigai)));
+  if (selected) pinned.add(normalizeStatement(selected.ikigai));
+  if (source) pinned.add(normalizeStatement(source));
+  const positions = new Set<number>();
+  ideas.forEach((item, index) => {
+    if (pinned.delete(normalizeStatement(item.ikigai))) positions.add(index);
+  });
+  for (let i = 0; positions.size < IDEA_LIMIT; i++) positions.add(i);
+  return ideas.filter((_, index) => positions.has(index));
 }
 
 /** The statement a visitor should read: the one baked into the card image when there is one, else the current choice. */

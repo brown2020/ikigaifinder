@@ -8,6 +8,7 @@ Discover your *ikigai* (生き甲斐 — “a reason for being”) through an AI
 
 - Start on `/` or `/ikigai-finder/quick`: tap suggestions, type or dictate four answers to build a live purpose map. The full reflection remains at `/ikigai-finder`. Guests can answer before signing up.
 - Explore three possible futures. Use “Refine this” to describe what feels right and what to change, then compare three new variations without losing the original. You can also edit the wording yourself. Choose one to see a purpose portrait, your strengths, and a small step to try.
+- Keep exploring with a rolling list of 40 ideas. Star up to 20 favorites to keep them as older ideas rotate out. Your choice history stays separate.
 - Optional “Which one is me?” invitation: preview three portraits, share a voting link, and compare anonymous picks in My ikigai. End the invitation there to remove the link and votes.
 - Card designer with an AI cover, cover history, and extra download sizes (square, story, wide)
 - Public share page (`/ikigai/[id]`), social share, and image download. Images are served from this site only to the owner or while the card is public
