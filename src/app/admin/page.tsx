@@ -3,15 +3,17 @@ import { redirect } from "next/navigation";
 import { ButtonLink } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { adminSession } from "@/lib/auth/admin";
+import { cardRenderPlan } from "@/lib/cardRenders";
 import { adminGalleryPage } from "@/lib/gallery";
 import type { GalleryFilter } from "@/types";
 import { AdminGate, CurationCard, GalleryOptions, RefreshCards } from "./_components/admin-page";
 import UserDirectory from "./_components/UserDirectory";
+import RenderCards from "./_components/RenderCards";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
 export const maxDuration = 300;
 
-const tabs = [["users", "Users"], ["gallery", "Gallery curation"]] as const;
+const tabs = [["users", "Users"], ["gallery", "Gallery curation"], ["render", "Re-render cards"]] as const;
 const filters = [
   ["published", "All published"], ["candidates", "Not in gallery"], ["featured", "In gallery"],
   ["unpublished", "Unpublished"], ["all", "All saved cards"],
@@ -24,13 +26,14 @@ export default async function AdminPage({ searchParams }: Props) {
   const uid = await adminSession();
   if (!uid) redirect("/");
   const params = await searchParams;
-  const active = ["gallery", "pending", "featured", "submitted"].includes(params.view ?? "") ? "gallery" : "users";
+  const active = params.view === "render" ? "render" :
+    ["gallery", "pending", "featured", "submitted"].includes(params.view ?? "") ? "gallery" : "users";
   return (
     <AdminGate uid={uid}>
       <section className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8">
         <Eyebrow>Admin</Eyebrow>
         <h1 className="mt-3 font-display text-4xl font-semibold">
-          {active === "users" ? "User directory" : "Gallery curation"}
+          {active === "users" ? "User directory" : active === "gallery" ? "Gallery curation" : "Re-render cards"}
         </h1>
         <nav aria-label="Admin" className="my-7 flex flex-wrap gap-2">
           {tabs.map(([id, label]) => (
@@ -40,10 +43,19 @@ export default async function AdminPage({ searchParams }: Props) {
             </ButtonLink>
           ))}
         </nav>
-        {active === "users" ? <UserDirectory /> : <Queue {...params} />}
+        {active === "users" && <UserDirectory />}
+        {active === "gallery" && <Queue {...params} />}
+        {active === "render" && <RenderPlan />}
       </section>
     </AdminGate>
   );
+}
+
+async function RenderPlan() {
+  const cards = await cardRenderPlan().catch(() => null);
+  if (!cards) return <p role="alert">Couldn’t load saved cards. <RefreshCards /></p>;
+  if (!cards.length) return <p>No saved cards yet.</p>;
+  return <RenderCards cards={cards} />;
 }
 
 function galleryHref(filter: GalleryFilter, qualified: boolean, page = 1) {

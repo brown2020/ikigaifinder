@@ -51,12 +51,12 @@ export default function CardStep(): React.ReactElement {
   useEffect(() => {
     if (nameEdited) return;
     const saved = usablePersonName(ikigai.ikigaiCardName);
-    if (saved) {
+    if (saved || ikigai.ikigaiCoverImage) {
       setName(saved);
       return;
     }
     if (personName !== "You") setName(personName);
-  }, [ikigai.ikigaiCardName, nameEdited, personName]);
+  }, [ikigai.ikigaiCardName, ikigai.ikigaiCoverImage, nameEdited, personName]);
 
   if (!ikigai.ikigaiSelected) {
     return (
@@ -223,7 +223,7 @@ export default function CardStep(): React.ReactElement {
             <Input
               id="card-name"
               label="Name on card"
-              placeholder="Leave blank for “My ikigai”"
+              placeholder="Leave blank for “My Ikigai”"
               value={name}
               maxLength={40}
               onChange={(e) => {

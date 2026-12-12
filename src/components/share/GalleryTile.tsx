@@ -15,7 +15,7 @@ export default function GalleryTile({ card }: { card: GalleryCard }) {
         className="aspect-square w-full rounded-2xl bg-muted object-cover shadow-sm"
       />
       <span className="mt-3 flex items-center justify-between gap-3 px-1 font-medium group-hover:text-primary">
-        <span className="truncate">{card.name || "View ikigai"}</span>
+        <span className="truncate">{card.name || "My Ikigai"}</span>
         <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
       </span>
     </Link>

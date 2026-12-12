@@ -15,7 +15,7 @@ import CardFormatDownloads from "@/components/share/CardFormatDownloads";
 import CheckInCard from "@/components/journey/CheckInCard";
 import ExperimentCard from "@/components/journey/ExperimentCard";
 import { CIRCLE_BY_STEP, type CircleId } from "@/constants/ikigai";
-import { useAuthStore, useIkigaiStore, useProfileStore, selectFormattedName } from "@/zustand";
+import { useAuthStore, useIkigaiStore, useProfileStore } from "@/zustand";
 import { usablePersonName } from "@/utils/personName";
 import { displayStatement, FUTURES_PER_RUN, normalizeStatement } from "@/utils/ikigaiList";
 import { canGenerate, hasCurrentReport, isSectionStarted, resumeHref } from "@/utils/journey";
@@ -111,8 +111,7 @@ function LoadedDashboard({ userId, initial, ikigai }: DashboardPageProps & { iki
 function CardDashboard({ userId, initial, coverImage, ikigai }: DashboardPageProps & { coverImage: string; ikigai: Ikigai | null }) {
   const selected = ikigai?.ikigaiSelected;
   const statement = ikigai?.ikigaiCardStatement || initial.statement;
-  const person = useProfileStore(selectFormattedName);
-  const cardName = usablePersonName(ikigai?.ikigaiCardName) || (person === "You" ? "" : person);
+  const cardName = usablePersonName(ikigai?.ikigaiCardName);
 
   return (
     <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-14">

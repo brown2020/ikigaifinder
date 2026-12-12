@@ -88,6 +88,8 @@ Set `ADMIN_UID` on the server for each intended deployment, then redeploy. Sign 
 
 **Gallery curation** opens on all published cards, including existing ones. Filter by gallery membership, unpublished cards or all saved cards. Each load reads selected fields across saved journeys and checks featured images, then resolves owners and previews for the current page. Only an admin selection adds an approval to `_ikigaiGallery/{uid}`. Removing a featured card leaves its public link active. Unpublishing or saving a replacement clears the approval.
 
+**Re-render cards** previews the latest 1080 × 1080 layout without writing. Choose **Only this card** or confirm the full run (published and private, independent of filters). Keep the tab open; the browser captures one card at a time. Stop does not undo completed saves. Check the final report before retrying any unconfirmed saves. No AI calls are made. Publication, gallery order and valid approvals are preserved. The previous Storage object is retained and its path recorded in the new PNG object's `previousCover` metadata.
+
 ## Environment variables
 
 Names only. Copy `env.sample` to `.env.local` and fill values there. There is no `.env.example`.

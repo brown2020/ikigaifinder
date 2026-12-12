@@ -215,6 +215,15 @@ export interface GalleryCard {
 
 export type GalleryFilter = "published" | "candidates" | "featured" | "unpublished" | "all";
 
+export interface CardRenderInput {
+  uid: string;
+  revision: string;
+  statement: string;
+  name: string;
+  savedAt: number;
+  published: boolean;
+}
+
 export interface AdminGalleryCard extends GalleryCard {
   owner: string;
   email: string;

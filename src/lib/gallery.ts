@@ -10,23 +10,24 @@ import { usablePersonName } from "@/utils/personName";
 import { mediaUrlForPath, savedCoverPath } from "@/utils/storageUrl";
 
 const PAGE_SIZE = 24;
-const source = (uid: string) => adminDb.doc(`ikigaiUsers/${uid}/ikigai/main`);
-const approval = (uid: string) => adminDb.doc(`_ikigaiGallery/${uid}`);
-const fields = ["ikigaiSharableUrl", "ikigaiCoverImage", "ikigaiCardStatement", "ikigaiSelected.ikigai", "ikigaiCardName"];
+export const source = (uid: string) => adminDb.doc(`ikigaiUsers/${uid}/ikigai/main`);
+export const approval = (uid: string) => adminDb.doc(`_ikigaiGallery/${uid}`);
+export const fields = ["ikigaiSharableUrl", "ikigaiCoverImage", "ikigaiCardStatement", "ikigaiSelected.ikigai", "ikigaiCardName"];
 const hash = (values: unknown[]) => createHash("sha256").update(JSON.stringify(values)).digest("hex");
+export const cardFingerprint = (path: string, name: string, statement: string) => hash([path, name, statement]);
 
 // Only the name chosen for the card is public. Never fall back to account or profile details.
-function savedCard(uid: string, snapshot: DocumentSnapshot) {
+export function savedCard(uid: string, snapshot: DocumentSnapshot) {
   const data = snapshot.data();
   const path = savedCoverPath(uid, data?.ikigaiCoverImage);
   if (!data || !path) return null;
   const text = displayStatement(shownStatement(path, data.ikigaiCardStatement, data.ikigaiSelected?.ikigai) ?? "");
   const statement = text.length <= 2000 ? text : "";
   const name = typeof data.ikigaiCardName === "string" ? usablePersonName(data.ikigaiCardName) : "";
-  const fingerprint = hash([path, name, statement]);
+  const fingerprint = cardFingerprint(path, name, statement);
   // Older exports used ISO dates in the filename. Journey updates can be much newer than the card.
   const file = path.split("/").at(-1)?.replace(/\.png$/, "") ?? "";
-  const timestamp = /^\d{13}$/.test(file) ? Number(file) : /^\d{4}-\d{2}-\d{2}T/.test(file) ? Date.parse(file) : 0;
+  const timestamp = /^\d{13}(?:-[a-f0-9-]{36})?$/.test(file) ? Number(file.slice(0, 13)) : /^\d{4}-\d{2}-\d{2}T/.test(file) ? Date.parse(file) : 0;
   const savedAt = timestamp > 0 && timestamp < 1e13 ? timestamp : Math.floor(snapshot.updateTime?.toMillis() ?? 0);
   return { uid, path, name, statement, fingerprint, savedAt, published: data.ikigaiSharableUrl === true, updated: snapshot.updateTime };
 }
@@ -34,23 +35,27 @@ function savedCard(uid: string, snapshot: DocumentSnapshot) {
 type SavedCard = NonNullable<ReturnType<typeof savedCard>>;
 type InventoryRow = { card: SavedCard; issues: string[]; featured: boolean; generation?: string | null };
 
-async function imageGeneration(path: string) {
+export async function imageInfo(path: string) {
   try {
     const [metadata] = await adminBucket.file(path).getMetadata();
     if (!allowedImageType(metadata.contentType) || !metadata.generation || Number(metadata.size) > MAX_MEDIA_BYTES) return null;
-    return String(metadata.generation);
+    return { generation: String(metadata.generation), created: Date.parse(metadata.timeCreated ?? "") };
   } catch (error) {
     if (String((error as { code?: unknown })?.code) === "404") return null;
     throw error;
   }
 }
 
-function matchesApproval(card: SavedCard, entry?: DocumentData) {
+async function imageGeneration(path: string) {
+  return (await imageInfo(path))?.generation ?? null;
+}
+
+export function matchesApproval(card: SavedCard, entry?: DocumentData) {
   return Boolean(card.published && card.statement && entry?.featured && (!entry.submitted || entry.featured === entry.submitted)
     && entry.fingerprint === card.fingerprint && entry.generation);
 }
 
-function versionOf(card: SavedCard, generation: string) {
+export function versionOf(card: SavedCard, generation: string) {
   return hash([card.fingerprint, generation, card.updated?.seconds, card.updated?.nanoseconds]);
 }
 
@@ -100,22 +105,28 @@ export async function galleryPage(after?: string) {
   };
 }
 
+export async function savedCards() {
+  const journeys = await adminDb.collectionGroup("ikigai").select(...fields, "ikigaiImage").get();
+  return journeys.docs.flatMap((doc) => {
+    const uid = /^ikigaiUsers\/([A-Za-z0-9]{1,128})\/ikigai\/main$/.exec(doc.ref.path)?.[1];
+    const card = uid && savedCard(uid, doc);
+    return card ? [{ card, background: doc.get("ikigaiImage") as unknown }] : [];
+  });
+}
+
 /** Admin only. The saved journey, including pre-gallery publications, determines eligibility. */
 export async function adminGalleryPage(filter: GalleryFilter, qualified: boolean, requestedPage: number) {
-  const [journeys, approvals] = await Promise.all([
-    adminDb.collectionGroup("ikigai").select(...fields, "ikigaiImage").get(),
+  const [saved, approvals] = await Promise.all([
+    savedCards(),
     adminDb.collection("_ikigaiGallery").orderBy("featured").get(),
   ]);
   const entries = new Map(approvals.docs.map((doc) => [doc.id, doc.data()]));
-  const inventory = journeys.docs.flatMap<InventoryRow>((doc) => {
-    const uid = /^ikigaiUsers\/([A-Za-z0-9]{1,128})\/ikigai\/main$/.exec(doc.ref.path)?.[1];
-    const card = uid && savedCard(uid, doc);
-    if (!card) return [];
+  const inventory = saved.map<InventoryRow>(({ card, background }) => {
     const issues: string[] = [];
     if (!card.name) issues.push("No card name");
     if (!card.statement) issues.push("No statement");
-    if (!savedCoverPath(card.uid, doc.get("ikigaiImage"))) issues.push("Default background");
-    return [{ card, issues, featured: false }];
+    if (!savedCoverPath(card.uid, background)) issues.push("Default background");
+    return { card, issues, featured: false };
   });
   const approved = inventory.filter(({ card }) => matchesApproval(card, entries.get(card.uid)));
   // Verify approved images before filtering, without probing every unfeatured image in Storage.

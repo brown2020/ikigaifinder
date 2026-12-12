@@ -1,6 +1,8 @@
+import Image from "next/image";
 import { DEFAULT_COVER } from "@/constants/ikigai";
 import SafeImage from "@/components/ui/SafeImage";
 import { displayStatement } from "@/utils/ikigaiList";
+import { usablePersonName } from "@/utils/personName";
 
 export type CardFormat = "square" | "story" | "wide";
 
@@ -28,7 +30,9 @@ interface IkigaiCardProps {
  */
 export default function IkigaiCard({ id, format = "square", statement, name, date, imageUrl, priority }: IkigaiCardProps) {
   const text = displayStatement(statement);
-  const long = text.length > 180;
+  const label = usablePersonName(name);
+  const size = text.length > 320 ? 3.6 : text.length > 210 ? 4.4 : text.length > 130 ? 5.2 : 6.2;
+  const shade = text.length > 210 ? 100 : text.length > 130 ? 92 : 78;
   // Stories are viewed full-screen on phones and wide cards have spare width, so the statement can run larger.
   const k = { square: 1, story: 1.3, wide: 1.4 }[format];
   return (
@@ -37,47 +41,44 @@ export default function IkigaiCard({ id, format = "square", statement, name, dat
       className={`relative ${ASPECT[format]} w-full overflow-hidden rounded-2xl`}
       style={{ containerType: "size", backgroundColor: "#1f1a17" }}
     >
-      <SafeImage
-        src={imageUrl || DEFAULT_COVER}
-        alt=""
-        fill
-        sizes="(max-width: 1024px) 100vw, 600px"
-        className="object-cover"
-        priority={priority}
-      />
+      {imageUrl?.startsWith("blob:") ? (
+        <Image src={imageUrl} alt="" fill unoptimized loading="eager" className="object-cover" />
+      ) : (
+        <SafeImage
+          src={imageUrl || DEFAULT_COVER}
+          alt=""
+          fill
+          sizes="(max-width: 1024px) 100vw, 600px"
+          className="object-cover"
+          priority={priority}
+        />
+      )}
       <div
         className="absolute inset-0"
         style={{
-          background:
-            "linear-gradient(180deg, rgba(20,16,14,0.15) 0%, rgba(20,16,14,0.35) 45%, rgba(20,16,14,0.78) 100%)",
+          background: `linear-gradient(to top, rgba(20,16,14,0.9) 0%, rgba(20,16,14,0.63) ${shade * 0.55}%, rgba(20,16,14,0) ${shade}%)`,
         }}
       />
       <div
-        className="absolute inset-0 flex flex-col justify-between"
-        style={{ padding: "7cqmin", color: "#faf7f2" }}
+        className="absolute inset-x-0 bottom-0"
+        style={{ padding: "0 7cqmin 6cqmin", color: "#faf7f2" }}
       >
-        <div className="flex items-center" style={{ gap: "2cqmin", fontSize: "2.6cqmin", letterSpacing: "0.2em" }}>
-          <span
-            style={{
-              display: "inline-block",
-              width: "2.4cqmin",
-              height: "2.4cqmin",
-              borderRadius: "9999px",
-              backgroundColor: "#d9542a",
-            }}
-          />
-          <span style={{ fontWeight: 600, textTransform: "uppercase" }}>
-            {name ? `${name}'s ikigai` : "My ikigai"}
-          </span>
+        <div style={{ width: "9cqmin", height: "0.8cqmin", borderRadius: "1cqmin", backgroundColor: "#ff9469" }} />
+        <div style={{
+          margin: "2.6cqmin 0 2cqmin", fontSize: "3cqmin", fontWeight: 600,
+          letterSpacing: "0.1em", color: "#ffd1b8", overflowWrap: "anywhere",
+        }}>
+          {label ? `${label}'s Ikigai` : "My Ikigai"}
         </div>
 
         <p
           className="font-display"
           style={{
-            fontSize: `${(long ? 5 : 6.2) * k}cqmin`,
-            lineHeight: 1.22,
-            fontWeight: 500,
-            textShadow: "0 1px 12px rgba(0,0,0,0.35)",
+            fontSize: `${size * k}cqmin`,
+            overflowWrap: "anywhere",
+            lineHeight: 1.16,
+            fontWeight: 600,
+            textShadow: "0 0.3cqmin 1.2cqmin rgba(0,0,0,0.45)",
           }}
         >
           {text}
@@ -85,7 +86,7 @@ export default function IkigaiCard({ id, format = "square", statement, name, dat
 
         <div
           className="flex items-end justify-between"
-          style={{ fontSize: "2.4cqmin", color: "rgba(250,247,242,0.8)" }}
+          style={{ marginTop: "4cqmin", fontSize: "2.4cqmin", color: "rgba(250,247,242,0.8)" }}
         >
           <span>
             {date?.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
