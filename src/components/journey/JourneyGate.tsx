@@ -6,7 +6,7 @@ import { PageLoadingSkeleton } from "@/components/ui/Skeleton";
 import { useIkigaiStore } from "@/zustand";
 
 /** Renders children only once the user's saved ikigai has loaded. */
-export default function JourneyGate({ children }: { children: React.ReactNode }): React.ReactElement {
+export default function JourneyGate({ children, fallback }: { children: React.ReactNode; fallback?: React.ReactElement }): React.ReactElement {
   const status = useIkigaiStore((s) => s.status);
   const fetchIkigai = useIkigaiStore((s) => s.fetchIkigai);
 
@@ -21,6 +21,6 @@ export default function JourneyGate({ children }: { children: React.ReactNode })
       </div>
     );
   }
-  if (status !== "ready") return <PageLoadingSkeleton />;
+  if (status !== "ready") return fallback ?? <PageLoadingSkeleton />;
   return <>{children}</>;
 }

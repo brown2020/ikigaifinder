@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { STEPPER_QUESTIONS_JSON } from "@/constants/questions";
-import { firstOpenPrompt, quickQuestions, toQuickAnswers, validateQuickAnswer } from "./quickReflection";
+import { firstOpenPrompt, quickQuestions, toQuickAnswers, toggleStarter, validateQuickAnswer } from "./quickReflection";
 
 describe("quick reflection", () => {
+  it("combines several suggestions with free writing and removes only the matching line", () => {
+    const personal = "Listening to music, especially piano\nPlaying for my family";
+    const answer = toggleStarter(toggleStarter(personal, "Listening"), "Teaching");
+    expect(answer).toBe(`${personal}\nListening\nTeaching`);
+    expect(toggleStarter(answer, "Listening")).toBe(`${personal}\nTeaching`);
+    expect(toggleStarter(toggleStarter("", "Listening"), "Listening")).toBe("");
+  });
+
   it("maps the four existing written answers to their circles in map order", () => {
     const questions = quickQuestions([...STEPPER_QUESTIONS_JSON].reverse());
     expect(questions.map(({ circle, question }) => [circle.id, question.id])).toEqual([

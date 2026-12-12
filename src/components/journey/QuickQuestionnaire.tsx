@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm, useWatch } from "react-hook-form";
-import { ArrowLeft, ArrowRight, LockKeyhole } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, LockKeyhole, Plus } from "lucide-react";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
@@ -13,7 +13,8 @@ import { IKIGAI_CIRCLES, IKIGAI_INTERSECTIONS, type CircleId } from "@/constants
 import { selectIsSaving, useAuthStore, useIkigaiStore, useUIStore } from "@/zustand";
 import { cn } from "@/utils/cn";
 import { SIGN_UP_PROMPT } from "@/utils/journey";
-import { firstOpenPrompt, quickQuestions, toQuickAnswers, validateQuickAnswer } from "@/utils/quickReflection";
+import { firstOpenPrompt, quickQuestions, starters, toggleStarter, toQuickAnswers, validateQuickAnswer } from "@/utils/quickReflection";
+import { trackJourney } from "@/firebase/analytics";
 import { sameAnswers, useAnswerAutosave } from "@/hooks/use-answer-autosave";
 import AnswerField from "./AnswerField";
 import AutosaveStatus from "./AutosaveStatus";
@@ -23,7 +24,7 @@ import PurposeConnections from "./PurposeConnections";
 type FormValues = Record<string, string>;
 
 const invitations = {
-  love: "Think of a moment when you lost track of time. What were you doing? Something small and ordinary counts.",
+  love: "Four questions to map what matters to you and imagine three possible futures.",
   skill: "Think of something a friend thanks you for. It’s easy to overlook a strength when it feels effortless.",
   world: "Start close to home. Whose day would you like to make a little easier, and how?",
   paid: "Your purpose doesn’t have to be your job. Think of a skill that could support the life you want.",
@@ -46,6 +47,8 @@ export default function QuickQuestionnaire(): React.ReactElement {
   const [step, setStep] = useState(() => firstOpenPrompt(Object.values(defaults)));
   const [connection, setConnection] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const started = useRef(false);
+  const mapped = useRef(false);
   const { control, register, handleSubmit, getValues, setValue, watch, formState: { errors } } = useForm<FormValues>({
     defaultValues: defaults,
     mode: "onTouched",
@@ -69,13 +72,23 @@ export default function QuickQuestionnaire(): React.ReactElement {
 
   const edit = (circleId: CircleId) => goTo(items.findIndex(({ circle }) => circle.id === circleId));
 
-  const appendDictation = (text: string) => {
-    const previous = getValues(id).trim();
-    setValue(id, previous ? `${previous} ${text}` : text, { shouldDirty: true, shouldValidate: true });
+  const markStarted = () => {
+    if (started.current) return;
+    started.current = true;
+    void trackJourney("reflection_started");
+  };
+
+  const changeAnswer = (text: string) => {
+    markStarted();
+    setValue(id, text, { shouldDirty: true, shouldValidate: true });
   };
 
   const onSubmit = async (values: FormValues) => {
     if (current) {
+      if (complete && !mapped.current) {
+        mapped.current = true;
+        void trackJourney("map_completed");
+      }
       goTo(complete || step === items.length - 1 ? firstOpen : step + 1);
       return;
     }
@@ -87,6 +100,7 @@ export default function QuickQuestionnaire(): React.ReactElement {
       toast.error("We couldn't save your answers. Check your connection and try again.");
       return;
     }
+    void trackJourney("results_requested");
     if (isGuest) openAuthModal("/generate-ikigai", SIGN_UP_PROMPT);
     else router.push("/generate-ikigai");
   };
@@ -99,8 +113,8 @@ export default function QuickQuestionnaire(): React.ReactElement {
     >
       <div className="min-w-0 md:self-end">
         <ReflectionProgress step={step} answers={answers} />
-        <h1 ref={heading} tabIndex={-1} className="mt-4 font-display text-3xl font-semibold leading-[1.08] tracking-tight outline-none sm:text-4xl lg:text-5xl">
-          {current ? <label htmlFor={id}>{current.question.label}</label> : "Your purpose map"}
+        <h1 ref={heading} tabIndex={-1} className="mt-4 text-balance font-display text-4xl font-semibold leading-[1.05] tracking-tight outline-none sm:text-5xl lg:text-6xl">
+          {current ? <label htmlFor={id}>{step === 0 ? <>When do you feel <em className="font-normal text-primary">most alive?</em></> : current.question.label}</label> : "Your purpose map"}
         </h1>
         {current && <p className="mt-3 text-muted-foreground lg:text-lg">{invitations[current.circle.id]}</p>}
       </div>
@@ -113,7 +127,7 @@ export default function QuickQuestionnaire(): React.ReactElement {
           answers={answers}
           highlight={current ? [current.circle.id] : IKIGAI_INTERSECTIONS[connection].between}
           onEdit={current ? undefined : edit}
-          className={current ? "max-w-[clamp(240px,30svh,260px)] md:max-w-none" : "max-w-[320px] md:max-w-none"}
+          className={current ? "max-w-[clamp(180px,23svh,240px)] md:max-w-none" : "max-w-[320px] md:max-w-none"}
         />
         <p className="mt-3 hidden text-center text-sm text-muted-foreground md:block">
           {current ? "Your purpose map grows with each answer." : "Select any circle to edit your words."}
@@ -123,15 +137,33 @@ export default function QuickQuestionnaire(): React.ReactElement {
       <div className="min-w-0 md:col-start-1 md:self-start">
         {current ? (
           <>
+            <div role="group" aria-label="Choose any that fit or write your own answer" className="mb-3 mt-4 flex flex-wrap gap-2 md:mt-6">
+              {starters[current.circle.id].map((text) => {
+                const pressed = values[id]?.split("\n").some((line) => line.trim() === text) ?? false;
+                const Icon = pressed ? Check : Plus;
+                return (
+                  <button
+                    key={text}
+                    type="button"
+                    aria-pressed={pressed}
+                    onClick={() => changeAnswer(toggleStarter(getValues(id), text))}
+                    className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-ring",
+                      pressed ? "border-primary bg-primary-soft text-primary-hover" : "border-border bg-card hover:border-primary")}
+                  >
+                    <Icon className="size-3.5 text-primary" aria-hidden="true" /> {text}
+                  </button>
+                );
+              })}
+            </div>
             <AnswerField
               key={id}
               id={id}
-              className="md:mt-6 max-md:[@media(max-height:740px)]:mt-4 [&_textarea]:text-base"
+              className="[&_textarea]:text-base"
               placeholder={current.question.placeholder}
               hints={current.question.hints}
               error={error}
-              onDictate={appendDictation}
-              registration={register(id, { validate: validateQuickAnswer })}
+              onDictate={(text) => changeAnswer([getValues(id).trim(), text].filter(Boolean).join("\n"))}
+              registration={register(id, { validate: validateQuickAnswer, onChange: markStarted })}
             />
             {error && <p id={`${id}-error`} role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
           </>
@@ -165,7 +197,7 @@ function ReflectionProgress({ step, answers }: { step: number; answers: Partial<
   return (
     <div className="flex items-center justify-between gap-2">
       <Eyebrow className="max-xs:tracking-normal" style={{ color: current.ink }}>
-        {step + 1} of {IKIGAI_CIRCLES.length} · {current.label}
+        {step === 0 ? "Find your ikigai" : current.label} · {step + 1} of {IKIGAI_CIRCLES.length}
       </Eyebrow>
       <div className="flex gap-1.5" aria-hidden="true">
         {IKIGAI_CIRCLES.map(({ id, color }, index) => (
@@ -199,7 +231,7 @@ function QuickActions({ isGuest, onBack, reviewing, complete }: {
         </Link>
       )}
       <Button type="submit" size="lg" isLoading={isSaving} loadingText="Saving…" rightIcon={<ArrowRight className="size-4" aria-hidden="true" />}>
-        {reviewing ? "Show my ideas" : complete ? "See my map" : "Continue"}
+        {reviewing ? "See my futures" : complete ? "See my map" : "Continue"}
       </Button>
     </>
   );

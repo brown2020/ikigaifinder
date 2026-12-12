@@ -52,7 +52,7 @@ export default function SiteHeader(): React.ReactElement {
               Sign in
             </Link>
             {pathname === "/" ? (
-              <ButtonLink href="/ikigai-finder/quick" size="sm">Get started</ButtonLink>
+              <ButtonLink href="/about#how-it-works" variant="neutral" size="sm">How it works</ButtonLink>
             ) : (
               <ButtonLink href="/signup" size="sm">Sign up</ButtonLink>
             )}

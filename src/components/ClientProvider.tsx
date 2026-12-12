@@ -1,11 +1,11 @@
 "use client";
 
-import { Suspense, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { Toaster } from "react-hot-toast";
 import CookieConsent from "react-cookie-consent";
 import { AnalyticsPageViews } from "@/components/analytics/AnalyticsPageViews";
-import { useInitializeStores } from "@/zustand";
+import { useAuthStore, useInitializeStores } from "@/zustand";
 import { useAuthToken } from "@/hooks/use-auth-token";
 import { hasClientConfig } from "@/firebase/firebaseClient";
 import {
@@ -23,7 +23,6 @@ const noopSubscribe = () => () => {};
 
 function AuthBootstrap(): null {
   useAuthToken();
-  useInitializeStores();
   return null;
 }
 
@@ -33,6 +32,10 @@ export function ClientProvider({
   children: React.ReactNode;
 }): React.ReactElement {
   const isRNWebView = useSyncExternalStore(noopSubscribe, isReactNativeWebView, () => false);
+  useInitializeStores();
+  useEffect(() => {
+    if (!hasClientConfig) useAuthStore.getState().clearAuthDetails();
+  }, []);
 
   return (
     <ErrorBoundary>

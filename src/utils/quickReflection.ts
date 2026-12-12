@@ -1,6 +1,21 @@
-import { IKIGAI_CIRCLES } from "@/constants/ikigai";
+import { IKIGAI_CIRCLES, type CircleId } from "@/constants/ikigai";
 import { QUICK_QUESTION_IDS } from "@/constants/questions";
 import type { QuestionStep } from "@/types";
+
+export const starters: Record<CircleId, string[]> = {
+  love: ["Creating something", "Helping someone", "Being outdoors", "Solving puzzles", "Learning a skill", "Bringing people together"],
+  skill: ["Listening", "Explaining ideas", "Spotting patterns", "Making things", "Organizing", "Making people laugh"],
+  world: ["Less loneliness", "A healthier planet", "Better access to learning", "More joy", "Safer neighborhoods", "More time to rest"],
+  paid: ["Teaching", "Writing", "Designing", "Caring for others", "Fixing things", "Running projects"],
+};
+
+/** Suggestions occupy whole lines so removing one never rewrites a personal sentence. */
+export function toggleStarter(text: string, suggestion: string): string {
+  const lines = text.split("\n");
+  const match = lines.findIndex((line) => line.trim() === suggestion);
+  if (match >= 0) return lines.filter((_, index) => index !== match).join("\n");
+  return text && !text.endsWith("\n") ? `${text}\n${suggestion}` : text + suggestion;
+}
 
 export function quickQuestions(steps: QuestionStep[]) {
   return IKIGAI_CIRCLES.flatMap((circle) => {
