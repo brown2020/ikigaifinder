@@ -53,13 +53,16 @@ function fitLines(ctx: CanvasRenderingContext2D, text: string, font: string, siz
 export async function renderStory({ kind, portraits, counts, landscapeIndex = 0 }: StoryProps, heading: string) {
   const single = kind === "purpose";
   const styles = getComputedStyle(document.documentElement);
-  const display = `${styles.getPropertyValue("--font-fraunces")}, Georgia, serif`;
-  const sans = `${styles.getPropertyValue("--font-geist")}, sans-serif`;
+  const display = `${styles.getPropertyValue("--font-fraunces").trim() || "Georgia"}, serif`;
+  const sans = `${styles.getPropertyValue("--font-geist").trim() || "Arial"}, sans-serif`;
   const [logo, images] = await Promise.all([
     loadImage("/assets/logo.svg"),
     Promise.all(portraits.map((_, i) => loadImage(`/assets/future-${landscapes[single ? landscapeIndex : i]}.webp`))),
-    document.fonts.load(`52px ${display}`),
-    document.fonts.load(`34px ${sans}`),
+    // Load only the primary faces. A missing local fallback must not block the export.
+    Promise.allSettled([
+      document.fonts.load(`52px ${display.split(",")[0]}`),
+      document.fonts.load(`34px ${sans.split(",")[0]}`),
+    ]),
   ]);
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
