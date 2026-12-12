@@ -3,9 +3,11 @@ import { randomUUID } from "node:crypto";
 import type { DocumentSnapshot } from "firebase-admin/firestore";
 import { DEFAULT_COVER } from "@/constants/ikigai";
 import { adminBucket, adminDb } from "@/firebase/firebaseAdmin";
+import { findHistoricalArt, historicalPath } from "@/lib/cardArtwork";
 import {
   approval, cardFingerprint, fields, imageInfo, matchesApproval, renderInput, savedCard, savedCards, source, versionOf,
 } from "@/lib/gallery";
+import type { CardArtwork, CardRecovery } from "@/types";
 import { cardFileName } from "@/utils/cardFile";
 import { mediaUrlForPath, savedCoverPath } from "@/utils/storageUrl";
 
@@ -19,34 +21,66 @@ export async function cardRenderPlan() {
   return { pending, current: saved.length - pending.length };
 }
 
-async function renderSource(uid: string, doc: DocumentSnapshot) {
+export async function originalCard(uid: string, revision: string) {
+  const [doc] = await adminDb.getAll(source(uid), { fieldMask: renderFields });
   const card = savedCard(uid, doc);
   if (card?.isCurrent) return "current" as const;
-  if (!card?.statement) return null;
+  if (!card || versionOf(card, "") !== revision) return null;
+  return { doc, card };
+}
+
+async function renderSource(uid: string, doc: DocumentSnapshot, artwork?: CardArtwork, historyId?: string) {
+  const card = savedCard(uid, doc);
+  if (card?.isCurrent) return "current" as const;
+  if (!card) return { error: "Card no longer available. Refresh the list." };
+  if (!artwork && (!card.statement || !doc.get("ikigaiCardStatement"))) {
+    return { error: "No original statement on file. Check the wording in Re-render card." };
+  }
+  const cover = await imageInfo(card.path);
+  if (!cover) return { error: "Original card image is missing or unsupported." };
   const raw = doc.get("ikigaiImage");
-  const background = savedCoverPath(uid, raw);
-  if ((raw && raw !== DEFAULT_COVER && !background) || background === card.path) return null;
-  const [cover, art] = await Promise.all([imageInfo(card.path), background ? imageInfo(background) : null]);
-  // The designer may have saved a newer draft background without saving a new card.
-  if (!cover || (background && (!art || art.created > card.savedAt))) return null;
+  let background = savedCoverPath(uid, raw);
+  let art: Awaited<ReturnType<typeof imageInfo>> = null;
+  if (artwork === "history") {
+    if (historyId) {
+      background = await historicalPath(card, historyId);
+    } else {
+      const match = await findHistoricalArt(card, cover.generation);
+      if (!match) return { error: "No close match in the last 12 backgrounds before this card. Check the forest option or cancel." };
+      background = match.path;
+      historyId = match.id;
+      art = match.art;
+    }
+    if (!background) return { error: "The matched background is no longer available." };
+  } else if (artwork === "forest") {
+    background = null;
+  } else if (raw && raw !== DEFAULT_COVER && !background) {
+    return { error: "Saved background unavailable. Try matching the artwork or choose the forest." };
+  }
+  if (background === card.path) return { error: "The saved background already contains text. Try matching the artwork." };
+  if (background) {
+    art ??= await imageInfo(background);
+    if (!art) return { error: "Background file missing or unsupported. Try matching the artwork." };
+    if (!(art.created <= card.savedAt)) return { error: "Background is newer than the card. Try matching the original artwork." };
+  }
   return {
-    card, background, generation: art?.generation, previous: cover.generation,
-    version: versionOf(card, `${cover.generation}:${art?.generation ?? "default"}`),
+    card, background, generation: art?.generation, previous: cover.generation, historyId,
+    version: versionOf(card, JSON.stringify([cover.generation, artwork, historyId, background, art?.generation])),
   };
 }
 
-export async function prepareRender(uid: string, revision: string) {
-  const [doc] = await adminDb.getAll(source(uid), { fieldMask: renderFields });
-  const input = await renderSource(uid, doc);
-  if (input === "current") return input;
-  return input && versionOf(input.card, "") === revision ? input : null;
+export async function prepareRender(uid: string, revision: string, artwork?: CardArtwork) {
+  const original = await originalCard(uid, revision);
+  if (original === "current") return original;
+  if (!original) return { error: "Card changed. Refresh before previewing." };
+  return renderSource(uid, original.doc, artwork);
 }
 
-export async function replaceRender(uid: string, version: string, png: Buffer) {
+export async function replaceRender(uid: string, version: string, png: Buffer, recovery?: CardRecovery) {
   const [doc] = await adminDb.getAll(source(uid), { fieldMask: renderFields });
-  const initial = await renderSource(uid, doc);
+  const initial = await renderSource(uid, doc, recovery?.artwork, recovery?.historyId);
   if (initial === "current") return initial;
-  if (!initial || initial.version !== version) return false;
+  if ("error" in initial || initial.version !== version) return false;
   const path = `generated/${uid}/${cardFileName(initial.card.savedAt, randomUUID())}`;
   const file = adminBucket.file(path);
   await file.save(png, {
@@ -62,14 +96,17 @@ export async function replaceRender(uid: string, version: string, png: Buffer) {
     const [latest, entry] = await tx.getAll(source(uid), approval(uid), {
       fieldMask: [...renderFields, "featured", "submitted", "generation", "fingerprint"],
     });
-    const live = await renderSource(uid, latest);
+    const live = await renderSource(uid, latest, recovery?.artwork, recovery?.historyId);
     if (live === "current") return live;
-    if (!live || live.version !== version) return false;
+    if ("error" in live || live.version !== version) return false;
     const { card } = live;
-    tx.update(latest.ref, { ikigaiCoverImage: mediaUrlForPath(path) });
+    tx.update(latest.ref, {
+      ikigaiCoverImage: mediaUrlForPath(path),
+      ...(recovery && { ikigaiCardStatement: recovery.statement }),
+    });
     if (matchesApproval(card, entry.data()) && entry.get("generation") === live.previous) {
       tx.update(entry.ref, {
-        fingerprint: cardFingerprint(path, card.name, card.statement), generation: replacement.generation,
+        fingerprint: cardFingerprint(path, card.name, recovery?.statement ?? card.statement), generation: replacement.generation,
       });
     }
     return true;

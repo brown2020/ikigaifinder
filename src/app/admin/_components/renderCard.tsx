@@ -2,15 +2,33 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import IkigaiCard from "@/components/ikigai/IkigaiCard";
 import { DEFAULT_COVER } from "@/constants/ikigai";
-import type { CardRenderInput } from "@/types";
+import type { CardArtwork, CardRecovery, CardRenderInput } from "@/types";
 import { safeHtml2Canvas } from "@/utils/canvasUtils";
+import { displayStatement } from "@/utils/ikigaiList";
 
 const endpoint = (uid: string) => `/api/admin/users/${uid}/render`;
 
-function check(response: Response) {
+async function check(response: Response) {
   if (response.status === 403) throw new Error("Admin session expired");
-  if (response.status === 409) throw new Error("Card changed or artwork unavailable");
+  if (response.status === 409) {
+    const details = await response.json().catch(() => null);
+    throw new Error(details?.error || "The card or artwork changed. Refresh and compare again.");
+  }
+  if (response.status === 413) throw new Error("Image too large to process.");
+  if (response.status === 404) throw new Error("Image file not found.");
+  if (response.status === 422) throw new Error("Invalid card image. Create a new preview.");
   if (!response.ok) throw new Error("Could not verify the image");
+}
+
+export async function readStatement(input: CardRenderInput, signal: AbortSignal) {
+  const response = await fetch(`${endpoint(input.uid)}/ocr`, {
+    method: "POST", headers: { "X-Card-Revision": input.revision }, signal,
+  });
+  if (response.status === 503) throw new Error("Couldn’t read the card. Type its original statement below.");
+  await check(response);
+  const { statement } = await response.json();
+  if (!statement) throw new Error("No statement recognized. Type the wording from the original.");
+  return statement as string;
 }
 
 async function capture(input: CardRenderInput, imageUrl: string) {
@@ -41,24 +59,29 @@ async function capture(input: CardRenderInput, imageUrl: string) {
   }
 }
 
-export async function renderCard(input: CardRenderInput, signal: AbortSignal) {
+export async function renderCard(input: CardRenderInput, signal: AbortSignal, artwork?: CardArtwork) {
   if (input.isCurrent) return null;
-  if (!input.statement) throw new Error("Missing statement");
+  const statement = displayStatement(input.statement);
+  if (!statement) throw new Error("Missing statement. Recover it in Re-render card.");
   const response = await fetch(endpoint(input.uid), {
-    headers: { "X-Card-Revision": input.revision }, cache: "no-store", signal,
+    headers: { "X-Card-Revision": input.revision, ...(artwork && { "X-Card-Background": artwork }) },
+    cache: "no-store", signal,
   });
   if (response.headers.get("X-Card-Current") === "1") return null;
-  check(response);
+  await check(response);
   const version = response.headers.get("X-Card-Version");
   if (!version) throw new Error("Missing image version");
+  const generation = response.headers.get("X-Original-Generation");
+  const historyId = response.headers.get("X-Card-History") ?? undefined;
+  const recovery: CardRecovery | undefined = artwork ? { statement, artwork, historyId } : undefined;
   const background = response.status === 204 ? await fetch(DEFAULT_COVER, { signal }) : response;
-  check(background);
+  await check(background);
   const url = URL.createObjectURL(await background.blob());
   try {
-    const canvas = await capture(input, url);
+    const canvas = await capture({ ...input, statement }, url);
     const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!png || canvas.width !== 1080 || canvas.height !== 1080) throw new Error("Invalid render");
-    return { canvas, png, version };
+    return { canvas, png, version, recovery, generation };
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -66,12 +89,20 @@ export async function renderCard(input: CardRenderInput, signal: AbortSignal) {
 
 export type Preview = NonNullable<Awaited<ReturnType<typeof renderCard>>>;
 
-export async function saveRender(uid: string, { png, version }: Preview, signal: AbortSignal) {
+export async function saveRender(uid: string, { png, version, recovery }: Preview, signal: AbortSignal) {
+  let body: FormData | Blob = png;
+  if (recovery) {
+    body = new FormData();
+    body.set("image", png, "card.png");
+    body.set("statement", recovery.statement);
+    body.set("artwork", recovery.artwork);
+    if (recovery.historyId) body.set("historyId", recovery.historyId);
+  }
   const response = await fetch(endpoint(uid), {
-    method: "POST", headers: { "X-Card-Version": version, "Content-Type": "image/png" }, body: png, signal,
+    method: "POST", headers: { "X-Card-Version": version }, body, signal,
   });
   if (response.headers.get("X-Card-Current") === "1") return false;
-  check(response);
+  await check(response);
   if (response.status !== 204) throw new Error("Could not confirm save");
   return true;
 }

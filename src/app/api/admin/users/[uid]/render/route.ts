@@ -4,6 +4,8 @@ import { adminSession } from "@/lib/auth/admin";
 import { prepareRender, replaceRender } from "@/lib/cardRenders";
 import { readBounded } from "@/lib/mediaBytes";
 import { readStoredObject } from "@/lib/mediaRead";
+import { cardArtworkSchema, cardRecoverySchema } from "@/lib/validation";
+import type { CardRecovery } from "@/types";
 
 export const maxDuration = 120;
 
@@ -16,12 +18,16 @@ const target = z.object({ uid: z.string().regex(/^[a-zA-Z0-9]{1,128}$/), version
 export async function GET(request: Request, { params }: Context) {
   if (!(await adminSession())) return failure(403);
   const input = target.safeParse({ uid: (await params).uid, version: request.headers.get("x-card-revision") });
-  if (!input.success) return failure(400);
+  const artwork = cardArtworkSchema.nullable().safeParse(request.headers.get("x-card-background"));
+  if (!input.success || !artwork.success) return failure(400);
   try {
-    const render = await prepareRender(input.data.uid, input.data.version);
+    const render = await prepareRender(input.data.uid, input.data.version, artwork.data ?? undefined);
     if (render === "current") return alreadyCurrent();
-    if (!render) return failure(409);
-    const responseHeaders = { ...headers, "X-Card-Version": render.version };
+    if ("error" in render) return Response.json({ error: render.error }, { status: 409, headers });
+    const responseHeaders = {
+      ...headers, "X-Card-Version": render.version, "X-Original-Generation": render.previous,
+      ...(render.historyId && { "X-Card-History": render.historyId }),
+    };
     if (!render.background) return new Response(null, { status: 204, headers: responseHeaders });
     const media = await readStoredObject(render.background, undefined, render.generation);
     if (!media.ok) return failure(media.status);
@@ -36,13 +42,28 @@ export async function GET(request: Request, { params }: Context) {
 export async function POST(request: Request, { params }: Context) {
   if (!(await adminSession())) return failure(403);
   const input = target.safeParse({ uid: (await params).uid, version: request.headers.get("x-card-version") });
-  if (!input.success || request.headers.get("content-type") !== "image/png") return failure(400);
-  const limit = 4 * 1024 * 1024;
+  const type = request.headers.get("content-type") ?? "";
+  const single = type.startsWith("multipart/form-data;");
+  if (!input.success || (!single && type !== "image/png")) return failure(400);
+  const maxImage = 4 * 1024 * 1024;
+  const limit = maxImage + (single ? 16384 : 0);
   if (!request.body || Number(request.headers.get("content-length")) > limit) return failure(413);
   let png: Buffer;
+  let recovery: CardRecovery | undefined;
   try {
-    const bytes = await readBounded(request.body, limit);
+    let bytes = await readBounded(request.body, limit);
     if (!bytes) return failure(413);
+    if (single) {
+      const form = await new Response(new Uint8Array(bytes), { headers: { "Content-Type": type } }).formData();
+      const file = form.get("image");
+      const details = cardRecoverySchema.safeParse({
+        statement: form.get("statement"), artwork: form.get("artwork"), historyId: form.get("historyId") ?? undefined,
+      });
+      if (!details.success || !(file instanceof File) || file.type !== "image/png") return failure(400);
+      if (file.size > maxImage) return failure(413);
+      recovery = details.data;
+      bytes = Buffer.from(await file.arrayBuffer());
+    }
     const image = sharp(bytes, { limitInputPixels: 1080 ** 2 });
     const info = await image.metadata();
     if (info.format !== "png" || info.width !== 1080 || info.height !== 1080) return failure(422);
@@ -51,7 +72,7 @@ export async function POST(request: Request, { params }: Context) {
     return failure(422);
   }
   try {
-    const saved = await replaceRender(input.data.uid, input.data.version, png);
+    const saved = await replaceRender(input.data.uid, input.data.version, png, recovery);
     if (saved === "current") return alreadyCurrent();
     return saved ? new Response(null, { status: 204, headers }) : failure(409);
   } catch {

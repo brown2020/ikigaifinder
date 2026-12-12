@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { curateCard } from "@/lib/galleryActions";
 import type { AdminGalleryCard } from "@/types";
 import { useAuthStore } from "@/zustand";
-import { SingleCardRender } from "./RenderCards";
+import SingleCardRender from "./SingleCardRender";
 
 export function AdminGate({ uid, children }: { uid: string; children: ReactNode }) {
   const active = useAuthStore((s) => s.uid);

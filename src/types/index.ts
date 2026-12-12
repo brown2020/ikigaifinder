@@ -225,6 +225,14 @@ export interface CardRenderInput {
   isCurrent: boolean;
 }
 
+export type CardArtwork = "saved" | "forest" | "history";
+
+export interface CardRecovery {
+  statement: string;
+  artwork: CardArtwork;
+  historyId?: string;
+}
+
 export interface AdminGalleryCard extends GalleryCard, CardRenderInput {
   owner: string;
   email: string;

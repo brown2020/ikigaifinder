@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/admin/users/[uid]/render/route";
+import { POST as recognize } from "@/app/api/admin/users/[uid]/render/ocr/route";
 import { adminBucket, adminDb } from "@/firebase/firebaseAdmin";
 import { cardRenderPlan } from "@/lib/cardRenders";
 import { adminGalleryPage, galleryPage, reviewCard, savedCard, versionOf } from "@/lib/gallery";
@@ -59,8 +60,22 @@ async function plan() {
   return (await cardRenderPlan()).pending.find((item) => item.uid === uid)!;
 }
 
-async function prepare() {
-  return GET(new Request(url, { headers: { "x-card-revision": (await plan()).revision } }), ctx);
+async function prepare(artwork?: string) {
+  return GET(new Request(url, {
+    headers: { "x-card-revision": (await plan()).revision, ...(artwork && { "x-card-background": artwork }) },
+  }), ctx);
+}
+
+function recover(response: Response, artwork: string, statement = "Original wording.") {
+  const form = new FormData();
+  form.set("image", new Blob([new Uint8Array(png)], { type: "image/png" }));
+  form.set("statement", statement);
+  form.set("artwork", artwork);
+  const id = response.headers.get("x-card-history");
+  if (id) form.set("historyId", id);
+  return POST(new Request(url, {
+    method: "POST", body: form, headers: { "x-card-version": response.headers.get("x-card-version")! },
+  }), ctx);
 }
 
 function save(version: string, bytes = png) {
@@ -167,4 +182,90 @@ it("rejects non-admin requests, invalid images, stale inputs and another ownerâ€
   await doc.update({ ikigaiImage: background, ikigaiCoverImage: `${prefix}1600000000000.png` });
   await adminBucket.file(`${prefix}1600000000000.png`).save(png, { resumable: false, contentType: "image/png" });
   expect((await prepare()).status).toBe(409);
+});
+
+it("allows a reviewed private recovery without touching the draft, name, date or publication", async () => {
+  await doc.update({
+    ikigaiCardStatement: "", ikigaiSelected: null, ikigaiImage: "unavailable", ikigaiSharableUrl: false,
+  });
+  const before = await doc.get();
+  const card = await plan();
+  expect((await prepare()).status).toBe(409);
+  expect((await prepare("saved")).status).toBe(409);
+  const preview = await prepare("forest");
+  expect(preview.status).toBe(204);
+  expect((await recover(preview, "saved")).status).toBe(409);
+  expect((await recover(preview, "forest", " ** ")).status).toBe(400);
+  expect((await recover(preview, "forest", "a".repeat(2001))).status).toBe(400);
+  viewer.uid = "not-admin";
+  expect((await recover(preview, "forest")).status).toBe(403);
+  viewer.uid = "admin";
+  expect((await doc.get()).updateTime).toEqual(before.updateTime);
+  expect((await recover(preview, "forest")).status).toBe(204);
+  const after = await doc.get();
+  expect(after.data()).toEqual({
+    ...before.data(), ikigaiCardStatement: "Original wording.", ikigaiCoverImage: expect.stringContaining("/api/media"),
+  });
+  expect(savedCard(uid, after)).toMatchObject({ isCurrent: true, savedAt: card.savedAt, name: "", published: false });
+  expect((await entry.get()).exists).toBe(false);
+});
+
+it("requires individual review for a later choice, then preserves an exact gallery approval", async () => {
+  await doc.update({ ikigaiCardStatement: "" });
+  const card = savedCard(uid, await doc.get())!;
+  const [info] = await adminBucket.file(original).getMetadata();
+  expect(await reviewCard(uid, versionOf(card, String(info.generation)), true)).toBe(true);
+  const featured = (await entry.get()).get("featured");
+  const skipped = await prepare();
+  expect(skipped.status).toBe(409);
+  expect((await skipped.json()).error).toContain("original statement");
+  const preview = await prepare("saved");
+  expect((await recover(preview, "saved")).status).toBe(204);
+  expect((await doc.get()).get("ikigaiSelected.ikigai")).toBe("A later choice");
+  expect((await galleryPage()).cards).toContainEqual(expect.objectContaining({
+    uid, version: featured, statement: "Original wording.",
+  }));
+});
+
+it("matches only older artwork belonging to this card and rejects a changed match", async () => {
+  const covers = adminDb.collection(`ikigaiProfiles/${uid}/covers`);
+  const other = `${prefix}different.png`;
+  const different = await sharp(png).negate().png().toBuffer();
+  await adminBucket.file(other).save(different, { resumable: false, contentType: "image/png" });
+  const timestamp = new Date(Date.now() - 10000);
+  try {
+    await covers.doc("foreign").set({ downloadUrl: "generated/someoneElse/art.png", timestamp });
+    await covers.doc("newer").set({ downloadUrl: background, timestamp: new Date(Date.now() + 60000) });
+    await covers.doc("different").set({ downloadUrl: other, timestamp });
+    await doc.update({ ikigaiImage: "unavailable" });
+    expect((await prepare("history")).status).toBe(409);
+    await covers.doc("originalArt").set({ downloadUrl: background, timestamp });
+    const preview = await prepare("history");
+    expect(preview.status).toBe(200);
+    expect(preview.headers.get("x-card-history")).toBe("originalArt");
+    expect(Buffer.from(await preview.arrayBuffer())).toEqual(png);
+    await covers.doc("originalArt").update({ downloadUrl: other });
+    expect((await recover(preview, "history")).status).toBe(409);
+    await covers.doc("originalArt").update({ downloadUrl: background });
+    expect((await recover(await prepare("history"), "history")).status).toBe(204);
+    expect((await doc.get()).get("ikigaiImage")).toBe("unavailable");
+  } finally {
+    await adminDb.recursiveDelete(covers);
+  }
+});
+
+it("restricts OCR to the admin and the requested revision without writing the result", async () => {
+  const revision = (await plan()).revision;
+  const request = () => recognize(new Request(`${url}/ocr`, {
+    method: "POST", headers: { "x-card-revision": revision },
+  }), ctx);
+  viewer.uid = uid;
+  expect((await request()).status).toBe(403);
+  viewer.uid = "admin";
+  const response = await request();
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(await response.json()).toEqual({ statement: "" });
+  expect((await plan()).revision).toBe(revision);
+  await doc.update({ ikigaiCardName: "Changed" });
+  expect((await request()).status).toBe(409);
 });

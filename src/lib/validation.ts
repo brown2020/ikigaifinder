@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { IDEA_LIMIT, normalizeStatement, SHORTLIST_LIMIT } from "@/utils/ikigaiList";
+import { displayStatement, IDEA_LIMIT, normalizeStatement, SHORTLIST_LIMIT } from "@/utils/ikigaiList";
+
+export const cardArtworkSchema = z.enum(["saved", "forest", "history"]);
+export const cardRecoverySchema = z.strictObject({
+  statement: z.string().max(2000).transform(displayStatement).pipe(z.string().min(1)),
+  artwork: cardArtworkSchema,
+  historyId: z.string().regex(/^[\w-]{1,128}$/).optional(),
+}).refine(({ artwork, historyId }) => (artwork === "history") === Boolean(historyId));
 
 export const portraitsSchema = z.array(z.strictObject({
   title: z.string().trim().min(1).max(60),

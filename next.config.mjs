@@ -24,6 +24,10 @@ function storageRemotePatterns() {
 const nextConfig = {
   // Disable React strict mode for compatibility with some libraries
   reactStrictMode: false,
+  serverExternalPackages: ["tesseract.js-core"],
+  outputFileTracingIncludes: {
+    "/api/admin/users/*/render/ocr": ["./node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz"],
+  },
 
   // Image optimization configuration. User media is served same-origin and does not use these.
   images: {

@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Loader2 } from "lucide-react";
-import toast from "react-hot-toast";
+import { Loader2 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { fieldClasses } from "@/components/ui/styles";
 import type { CardRenderInput } from "@/types";
-import type { Preview } from "./renderCard";
+import SingleCardRender from "./SingleCardRender";
 
 type Progress = {
   total: number;
@@ -20,80 +19,6 @@ type Progress = {
 
 function reason(err: unknown) {
   return err instanceof Error ? err.message : "Render failed";
-}
-
-type SingleCardProps = { card: CardRenderInput; onUpdated: () => void; onBusy?: (busy: boolean) => void };
-
-export function SingleCardRender({ card, onUpdated, onBusy }: SingleCardProps) {
-  const [preview, setPreview] = useState<Preview>();
-  const [phase, setPhase] = useState<"ready" | "rendering" | "saving" | "current">("ready");
-  const [error, setError] = useState("");
-  const active = useRef<AbortController | null>(null);
-  useEffect(() => () => active.current?.abort(), []);
-
-  async function update() {
-    if (active.current || card.isCurrent || phase !== "ready") return;
-    const controller = new AbortController();
-    active.current = controller;
-    onBusy?.(true);
-    setPhase(preview ? "saving" : "rendering");
-    setError("");
-    try {
-      const { renderCard, saveRender } = await import("./renderCard");
-      let saved = false;
-      if (preview) {
-        saved = await saveRender(card.uid, preview, controller.signal);
-      } else {
-        const image = await renderCard(card, controller.signal);
-        if (image) {
-          setPreview(image);
-          setPhase("ready");
-          return;
-        }
-      }
-      setPhase("current");
-      setPreview(undefined);
-      if (!controller.signal.aborted) {
-        toast.success(saved ? "Updated this card" : "This card is already current");
-        onUpdated();
-      }
-    } catch (err) {
-      setError(reason(err));
-      setPhase("ready");
-      setPreview(undefined);
-    } finally {
-      active.current = null;
-      onBusy?.(false);
-    }
-  }
-
-  if (card.isCurrent || phase === "current") return (
-    <p role="status" className="flex items-center gap-2 text-sm font-medium text-success">
-      <CheckCircle2 className="size-4" aria-hidden="true" />Current format
-    </p>
-  );
-  if (!card.statement) return <p className="text-sm text-muted-foreground">A statement is required to re-render.</p>;
-  return (
-    <div className="space-y-3">
-      {preview && (
-        <figure className="max-w-sm">
-          <canvas width={1080} height={1080} className="w-full rounded-2xl"
-            ref={(canvas) => { canvas?.getContext("2d")?.drawImage(preview.canvas, 0, 0); }} />
-          <figcaption className="mt-2 text-sm text-muted-foreground">
-            Preview only. {card.published ? "Saving updates the public page immediately." : "This card will stay private."}
-          </figcaption>
-        </figure>
-      )}
-      <div className="flex flex-wrap gap-2">
-        <Button variant={preview ? "primary" : "neutral"} onClick={update} isLoading={phase !== "ready"}
-          loadingText={phase === "saving" ? "Saving card…" : "Rendering preview…"}>
-          {preview ? "Save this card" : "Re-render card"}
-        </Button>
-        {preview && <Button variant="ghost" disabled={phase !== "ready"} onClick={() => setPreview(undefined)}>Cancel</Button>}
-      </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    </div>
-  );
 }
 
 export default function RenderCards({ cards, current }: { cards: CardRenderInput[]; current: number }) {
@@ -180,7 +105,7 @@ export default function RenderCards({ cards, current }: { cards: CardRenderInput
         <section className="min-w-0 space-y-4 rounded-2xl border border-border bg-card p-5">
           <h2 className="font-display text-xl font-semibold">All remaining cards</h2>
           <p>{published} published · {queue.length - published} private. Includes every page, regardless of filters. Cards in the current format are skipped.</p>
-          <p className="text-sm text-muted-foreground">Cards are saved one at a time. Original images, publication settings and gallery selections are kept.</p>
+          <p className="text-sm text-muted-foreground">Cards without a confirmed original statement need individual review. Original images, publication settings and gallery selections are kept.</p>
           {confirming ? (
             <div className="space-y-3">
               <p role="alert">Update {queue.length} cards now? Published pages will change immediately. Keep this tab open until the run finishes.</p>
