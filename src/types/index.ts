@@ -120,6 +120,8 @@ export interface Ikigai {
   ikigaiSharableUrl?: boolean;
 }
 
+export type IkigaiUpdate = Partial<Omit<Ikigai, "id" | "createdAt" | "updatedAt" | "ikigaiSharableUrl">>;
+
 // ============================================================================
 // User & Profile Types
 // ============================================================================

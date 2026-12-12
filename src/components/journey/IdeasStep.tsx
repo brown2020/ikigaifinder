@@ -10,7 +10,7 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Input";
 import { useIkigaiGenerator } from "@/hooks/use-ikigai-generator";
-import { useIkigaiStore } from "@/zustand";
+import { selectIsSaving, useIkigaiStore } from "@/zustand";
 import { displayStatement, isSameStatement } from "@/utils/ikigaiList";
 import { REFINE_PRESETS } from "@/constants/questions";
 import { firstIncompleteSection, firstUnstartedSection, isSectionStarted } from "@/utils/journey";
@@ -94,7 +94,7 @@ export default function IdeasStep(): React.ReactElement {
   const router = useRouter();
   const ikigai = useIkigaiStore((s) => s.ikigaiData);
   const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
-  const isSaving = useIkigaiStore((s) => s.isSaving);
+  const isSaving = useIkigaiStore(selectIsSaving);
   const missingSection = firstUnstartedSection(ikigai.answers);
   const listRef = useRef<HTMLElement>(null);
   const ideas = useIdeaList(ikigai.answers, ikigai.ikigaiOptions, ikigai.ikigaiGuidance, !missingSection, listRef);

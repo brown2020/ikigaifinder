@@ -78,7 +78,7 @@ A working end-to-end flow exists: authenticate → questionnaire → streaming O
 - AI text and image generation are **server actions**; text streams to the client and is parsed into structured `IkigaiData[]`.
 - Auth gate centralized in `src/proxy.ts` (verifies the Firebase session cookie for protected segments).
 - Data access is **mixed**: client SDK from `src/services/*` (guarded by `firestore.rules`) plus Admin SDK for the sharing API and the public share page.
-- State in four Zustand stores with post-await UID re-checks to prevent cross-user races.
+- State in four Zustand stores with post-await UID re-checks to prevent cross-user races. Journey saves merge only the submitted fields and `updatedAt` into Firestore and the latest local state. An answer autosave cannot overwrite an unrelated card or experiment update. Foreground saves keep the saving indicator active until all finish; autosaves stay quiet.
 - Security boundary enforced by `firestore.rules` (owner-only; no public reads) and `storage.rules` (user-scoped; deny by default).
 
 ### Existing technical constraints

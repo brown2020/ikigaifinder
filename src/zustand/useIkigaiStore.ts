@@ -9,7 +9,7 @@ import {
 } from "@/services/ikigaiService";
 import { clearGuestAnswers, countAnswered, loadGuestAnswers, saveGuestAnswers } from "@/utils/guestDraft";
 import { mergeAnswerEdits } from "@/utils/answers";
-import type { Ikigai, QuestionStep } from "@/types";
+import type { Ikigai, IkigaiUpdate, QuestionStep } from "@/types";
 
 type LoadStatus = "idle" | "loading" | "ready" | "error";
 
@@ -17,18 +17,18 @@ interface IkigaiStore {
   ikigaiData: Ikigai;
   /** Tracks the initial hydration (Firestore, or this device for guests), not individual saves. */
   status: LoadStatus;
-  isSaving: boolean;
+  pendingSaves: number;
   error: Error | null;
   fetchIkigai: () => Promise<void>;
   /** Hydrates a signed-out visitor's answers from this device. */
   loadGuest: () => void;
   /**
    * Persists a partial update. Resolves to false if it failed or the user changed mid-flight.
-   * `quiet` saves (autosave) don't flip `isSaving`, so buttons don't flash a spinner while typing.
+   * `quiet` saves (autosave) don't count toward pendingSaves, so buttons don't flash a spinner while typing.
    * `base` is the answers the form last saw; when given, only the questions it changed are applied
    * onto the latest saved answers, so another tab's edits to other questions survive.
    */
-  updateIkigai: (data: Partial<Ikigai>, options?: { quiet?: boolean; base?: QuestionStep[] }) => Promise<boolean>;
+  updateIkigai: (data: IkigaiUpdate, options?: { quiet?: boolean; base?: QuestionStep[] }) => Promise<boolean>;
   resetIkigai: () => void;
 }
 
@@ -49,16 +49,16 @@ async function adoptGuestAnswers(uid: string, data: Ikigai): Promise<Ikigai> {
     clearGuestAnswers();
     return data;
   }
-  const updated = await updateIkigaiData(uid, data, { answers, ikigaiOptions: [] });
-  clearGuestAnswers();
-  return updated;
+  const patch = await updateIkigaiData(uid, { answers, ikigaiOptions: [] });
+  if (isCurrentUser(uid)) clearGuestAnswers();
+  return { ...data, ...patch };
 }
 
 export const useIkigaiStore = create<IkigaiStore>()(
-  withDevtools("ikigai-store", (set, get) => ({
+  withDevtools("ikigai-store", (set) => ({
     ikigaiData: defaultIkigai,
     status: "idle",
-    isSaving: false,
+    pendingSaves: 0,
     error: null,
 
     fetchIkigai: async () => {
@@ -66,7 +66,9 @@ export const useIkigaiStore = create<IkigaiStore>()(
       if (!uid) return;
       set({ status: "loading", error: null }, false, "ikigai/fetchStart");
       try {
-        const data = await adoptGuestAnswers(uid, await fetchIkigaiData(uid));
+        const saved = await fetchIkigaiData(uid);
+        if (!isCurrentUser(uid)) return;
+        const data = await adoptGuestAnswers(uid, saved);
         if (!isCurrentUser(uid)) return;
         set({ ikigaiData: data, status: "ready" }, false, "ikigai/fetchSuccess");
       } catch (err) {
@@ -91,32 +93,38 @@ export const useIkigaiStore = create<IkigaiStore>()(
           ? mergeAnswerEdits(options.base, edited, withStoredAnswers(loadGuestAnswers() ?? undefined))
           : edited;
         saveGuestAnswers(answers);
-        set({ ikigaiData: { ...get().ikigaiData, answers } }, false, "ikigai/updateGuest");
+        set((s) => ({ ikigaiData: { ...s.ikigaiData, answers } }), false, "ikigai/updateGuest");
         return true;
       }
-      if (!quiet) set({ isSaving: true, error: null }, false, "ikigai/updateStart");
+      if (!quiet) {
+        set((s) => ({ pendingSaves: s.pendingSaves + 1, error: null }), false, "ikigai/updateStart");
+      }
       try {
-        let current = get().ikigaiData;
         let data = updateData;
         if (updateData.answers && options?.base) {
           const latest = await fetchIkigaiData(uid);
           if (!isCurrentUser(uid)) return false;
-          current = { ...current, answers: latest.answers };
           data = { ...updateData, answers: mergeAnswerEdits(options.base, withStoredAnswers(updateData.answers), latest.answers) };
         }
-        const updated = await updateIkigaiData(uid, current, data);
+        const patch = await updateIkigaiData(uid, data);
         if (!isCurrentUser(uid)) return false;
-        set(quiet ? { ikigaiData: updated } : { ikigaiData: updated, isSaving: false }, false, "ikigai/updateSuccess");
+        set((s) => ({ ikigaiData: { ...s.ikigaiData, ...patch } }), false, "ikigai/updateSuccess");
         return true;
       } catch (err) {
         if (!isCurrentUser(uid)) return false;
         const error = toError(err, "Failed to save your ikigai");
-        set(quiet ? { error } : { error, isSaving: false }, false, "ikigai/updateError");
+        set({ error }, false, "ikigai/updateError");
         return false;
+      } finally {
+        if (!quiet && isCurrentUser(uid)) {
+          set((s) => ({ pendingSaves: Math.max(0, s.pendingSaves - 1) }), false, "ikigai/updateEnd");
+        }
       }
     },
 
     resetIkigai: () =>
-      set({ ikigaiData: defaultIkigai, status: "idle", error: null }, false, "ikigai/reset"),
+      set({ ikigaiData: defaultIkigai, status: "idle", pendingSaves: 0, error: null }, false, "ikigai/reset"),
   }))
 );
+
+export const selectIsSaving = (state: IkigaiStore): boolean => state.pendingSaves > 0;

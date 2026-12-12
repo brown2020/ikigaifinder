@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import IkigaiDiagram from "@/components/ikigai/IkigaiDiagram";
 import { CIRCLE_BY_STEP, type CircleId } from "@/constants/ikigai";
-import { useAuthStore, useIkigaiStore, useUIStore } from "@/zustand";
+import { selectIsSaving, useAuthStore, useIkigaiStore, useUIStore } from "@/zustand";
 import { firstIncompleteSection, isSectionComplete, SIGN_UP_PROMPT, type JourneyStepKey } from "@/utils/journey";
 import type { QuestionStep } from "@/types";
 import { sameAnswers, useAnswerAutosave } from "@/hooks/use-answer-autosave";
@@ -56,7 +56,7 @@ export default function Questionnaire(): React.ReactElement {
   const searchParams = useSearchParams();
   const stored = useIkigaiStore((s) => s.ikigaiData.answers);
   const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
-  const isSaving = useIkigaiStore((s) => s.isSaving);
+  const isSaving = useIkigaiStore(selectIsSaving);
   const isGuest = !useAuthStore((s) => s.uid);
   const openAuthModal = useUIStore((s) => s.openAuthModal);
 

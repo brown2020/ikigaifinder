@@ -11,7 +11,7 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import IkigaiDiagram from "@/components/ikigai/IkigaiDiagram";
 import { CIRCLE_BY_STEP } from "@/constants/ikigai";
 import { QUICK_QUESTION_IDS } from "@/constants/questions";
-import { useAuthStore, useIkigaiStore, useUIStore } from "@/zustand";
+import { selectIsSaving, useAuthStore, useIkigaiStore, useUIStore } from "@/zustand";
 import { SIGN_UP_PROMPT } from "@/utils/journey";
 import { sameAnswers, useAnswerAutosave } from "@/hooks/use-answer-autosave";
 import type { QuestionStep } from "@/types";
@@ -37,7 +37,7 @@ export default function QuickQuestionnaire(): React.ReactElement {
   const router = useRouter();
   const stored = useIkigaiStore((s) => s.ikigaiData.answers);
   const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
-  const isSaving = useIkigaiStore((s) => s.isSaving);
+  const isSaving = useIkigaiStore(selectIsSaving);
   const isGuest = !useAuthStore((s) => s.uid);
   const openAuthModal = useUIStore((s) => s.openAuthModal);
 

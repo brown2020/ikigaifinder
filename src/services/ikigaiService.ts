@@ -2,7 +2,7 @@ import { loadFirestore } from "@/firebase/firebaseClient";
 import { canonicalStoredImage } from "@/utils/mediaSrc";
 import { STEPPER_QUESTIONS_JSON } from "@/constants/questions";
 import { IkigaiUpdateError } from "@/lib/errors";
-import type { Ikigai, QuestionStep, ImagePromptData } from "@/types";
+import type { Ikigai, IkigaiUpdate, QuestionStep, ImagePromptData } from "@/types";
 
 const ikigaiDocPath = (uid: string) => `ikigaiUsers/${uid}/ikigai/main`;
 
@@ -62,28 +62,21 @@ export async function fetchIkigaiData(uid: string): Promise<Ikigai> {
   };
 }
 
-export async function updateIkigaiData(
-  uid: string,
-  currentData: Ikigai,
-  updateData: Partial<Ikigai>
-): Promise<Ikigai> {
+/** Return only the fields written so a late save can't replay an old journey snapshot. */
+export async function updateIkigaiData(uid: string, changes: IkigaiUpdate): Promise<Partial<Ikigai>> {
   if (!uid) throw new Error("User ID is required to update ikigai data");
 
   const { db, doc, setDoc, Timestamp } = await loadFirestore();
-  const updated: Ikigai = {
-    ...currentData,
-    ...updateData,
-    answers: updateData.answers ? withStoredAnswers(updateData.answers) : currentData.answers,
-    updatedAt: Timestamp.now(),
-  };
-
-  // Sharing is owned by the server (/api/ikigai/sharing); never write back a stale copy.
-  const { ikigaiSharableUrl: _sharable, ...toWrite } = updated;
-  void _sharable;
+  const patch: Partial<Ikigai> = { ...changes, updatedAt: Timestamp.now() };
+  // A spread object can carry extra fields, including the server-owned sharing flag.
+  delete patch.id;
+  delete patch.createdAt;
+  delete patch.ikigaiSharableUrl;
+  if (changes.answers) patch.answers = withStoredAnswers(changes.answers);
 
   try {
-    await setDoc(doc(db, ikigaiDocPath(uid)), structuredClone(toWrite), { merge: true });
-    return updated;
+    await setDoc(doc(db, ikigaiDocPath(uid)), patch, { merge: true });
+    return patch;
   } catch (error) {
     throw new IkigaiUpdateError("Failed to update ikigai data", error);
   }
