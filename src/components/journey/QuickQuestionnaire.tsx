@@ -15,7 +15,7 @@ import { cn } from "@/utils/cn";
 import { SIGN_UP_PROMPT } from "@/utils/journey";
 import { firstOpenPrompt, quickQuestions, starters, toggleStarter, toQuickAnswers, validateQuickAnswer } from "@/utils/quickReflection";
 import { trackJourney } from "@/firebase/analytics";
-import { sameAnswers, useAnswerAutosave } from "@/hooks/use-answer-autosave";
+import { type AutosaveState, sameAnswers, useAnswerAutosave } from "@/hooks/use-answer-autosave";
 import AnswerField from "./AnswerField";
 import AutosaveStatus from "./AutosaveStatus";
 import JourneyActions from "./JourneyActions";
@@ -165,22 +165,28 @@ export default function QuickQuestionnaire(): React.ReactElement {
           reviewing={!current}
           complete={complete}
         />
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          {isGuest && (
-            <p className="flex items-center gap-1.5">
-              <LockKeyhole className="size-3.5 shrink-0" aria-hidden="true" />
-              {current ? "Your answers stay on this device until you sign in." : "Sign in for free to turn your answers into AI ideas."}
-            </p>
-          )}
-          <AutosaveStatus state={autosave} />
-        </div>
-        {step > 0 && (
-          <Link href="/ikigai-finder" className="mt-4 inline-block text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
-            Go deeper with the full reflection
-          </Link>
-        )}
+        <ReflectionFooter step={step} isGuest={isGuest} autosave={autosave} />
       </div>
     </form>
+  );
+}
+
+function ReflectionFooter({ step, isGuest, autosave }: { step: number; isGuest: boolean; autosave: AutosaveState }) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      {isGuest && (
+        <p className="flex items-center gap-1.5">
+          <LockKeyhole className="size-3.5 shrink-0" aria-hidden="true" />
+          {step < IKIGAI_CIRCLES.length ? "Your answers stay on this device until you sign in." : "Sign in for free to see your three AI-generated futures."}
+        </p>
+      )}
+      <AutosaveStatus state={autosave} />
+      {step > 0 && (
+        <Link href="/ikigai-finder" className="mt-2 w-full text-sm underline underline-offset-4 hover:text-foreground">
+          Go deeper with the full reflection
+        </Link>
+      )}
+    </div>
   );
 }
 
@@ -189,11 +195,11 @@ function AnswerStarters({ circle, answer = "", onToggle }: {
   answer?: string;
   onToggle: (text: string) => void;
 }) {
-  const lines = answer.split("\n").map((line) => line.trim());
+  const lines = new Set(answer.split("\n").map((line) => line.trim()));
   return (
     <div role="group" aria-label="Choose any that fit or write your own answer" className="flex flex-wrap gap-2">
       {starters[circle].map((text) => {
-        const pressed = lines.includes(text);
+        const pressed = lines.has(text);
         const Icon = pressed ? Check : Plus;
         return (
           <button
