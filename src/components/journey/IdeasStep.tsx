@@ -203,12 +203,7 @@ export default function IdeasStep(): React.ReactElement {
       <JourneyProgress current="ideas" />
 
       <section ref={listRef} aria-labelledby="futures-heading" className="scroll-mt-24">
-        <FuturesHeader
-          first={ideas.options[0]}
-          waiting={ideas.isGenerating && !ideas.freshCount}
-          refinement={view === "all" && (ideas.isGenerating || ideas.freshCount > 0) ? ideas.refinement : undefined}
-          onExplore={() => explore()}
-        />
+        <FuturesHeader ideas={ideas} view={view} onExplore={() => explore()} />
 
         <div aria-busy={ideas.isGenerating}>
           {ideas.error && (
@@ -378,18 +373,32 @@ function ShortlistView({ items, renderCard }: { items: IkigaiData[]; renderCard:
   );
 }
 
-function FuturesHeader({ first, waiting, refinement, onExplore }: {
-  first?: IkigaiData;
-  waiting: boolean;
-  refinement?: FutureRefinement;
+function futuresCopy(thread: string | undefined, waiting: boolean, refinement?: FutureRefinement) {
+  if (refinement) {
+    const source = refinement.title || "your idea";
+    return {
+      label: waiting ? `Refining ${source}` : `Refined from ${source}`,
+      pending: "Working your note into three new futures…",
+      hint: "Does one feel closer? You can refine it again or revisit the original in Earlier ideas.",
+    };
+  }
+  return {
+    label: waiting ? "Connecting your answers" : thread ? "A thread in your answers" : "Your possible futures",
+    pending: "Looking for what draws you in…",
+    hint: thread ? "Which one feels like the person you want to become?" : "Pick one to explore. You can change your mind.",
+  };
+}
+
+function FuturesHeader({ ideas, view, onExplore }: {
+  ideas: ReturnType<typeof useIdeaList>;
+  view: "all" | "shortlist";
   onExplore: () => void;
 }) {
+  const first = ideas.options[0];
   const thread = first?.future?.thread;
-  const source = refinement?.title || "your idea";
-  const label = refinement
-    ? `${waiting ? "Refining" : "Refined from"} ${source}`
-    : waiting ? "Connecting your answers" : thread ? "A thread in your answers" : "Your possible futures";
-  const pending = refinement ? "Working your note into three new futures…" : "Looking for what draws you in…";
+  const waiting = ideas.isGenerating && !ideas.freshCount;
+  const showBatch = view === "all" && (waiting || ideas.freshCount > 0);
+  const { label, pending, hint } = futuresCopy(thread, waiting, showBatch ? ideas.refinement : undefined);
   return (
     <header className="mx-auto max-w-3xl py-6 text-center">
       <svg viewBox="0 0 80 80" aria-hidden="true" className="thread-bloom mx-auto mb-2 size-16 overflow-visible">
@@ -403,10 +412,7 @@ function FuturesHeader({ first, waiting, refinement, onExplore }: {
       <h1 id="futures-heading" aria-live="polite" className="mt-3 text-balance font-display text-2xl font-medium leading-tight tracking-tight wrap-anywhere sm:text-3xl">
         {waiting ? pending : <span key={thread} className="block motion-safe:animate-rise">{thread || "Which direction feels like you?"}</span>}
       </h1>
-      {!waiting && <p className="mt-4 text-balance text-muted-foreground">
-        {refinement ? "Does one feel closer? You can refine it again or revisit the original in Earlier ideas."
-          : thread ? "Which one feels like the person you want to become?" : "Pick one to explore. You can change your mind."}
-      </p>}
+      {!waiting && <p className="mt-4 text-balance text-muted-foreground">{hint}</p>}
       {first && !first.future && !waiting && (
         <Button variant="secondary" className="mt-4" onClick={onExplore}>
           Explore three new futures
