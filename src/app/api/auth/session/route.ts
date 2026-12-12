@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { adminAuth } from "@/firebase/firebaseAdmin";
+import { isAdmin } from "@/lib/auth/admin";
 import {
   clearSessionCookie,
   getSessionExpiresInMs,
@@ -26,14 +27,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const { idToken } = parsed.data;
     // Verify the Firebase ID token first (proof of sign-in).
-    await adminAuth.verifyIdToken(idToken);
+    const { uid } = await adminAuth.verifyIdToken(idToken);
 
     const expiresInMs = getSessionExpiresInMs();
     const sessionCookie = await adminAuth.createSessionCookie(idToken, {
       expiresIn: expiresInMs,
     });
 
-    const response = NextResponse.json({ ok: true });
+    const response = NextResponse.json({ ok: true, isAdmin: isAdmin(uid) });
     setSessionCookie(response, sessionCookie, expiresInMs);
     return response;
   } catch (error) {

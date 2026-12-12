@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import SafeImage from "@/components/ui/SafeImage";
 import Link from "next/link";
-import { LogOut, UserRound } from "lucide-react";
-import { useProfileStore, selectFormattedName } from "@/zustand";
+import { LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { useAuthStore, useProfileStore, selectFormattedName } from "@/zustand";
 
 export default function UserMenu(): React.ReactElement {
+  const isAdmin = useAuthStore((s) => s.isAdmin);
   const photoUrl = useProfileStore((s) => s.profile.photoUrl);
   const name = useProfileStore(selectFormattedName);
   const [open, setOpen] = useState(false);
@@ -53,6 +54,11 @@ export default function UserMenu(): React.ReactElement {
           <Link role="menuitem" href="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-muted">
             <UserRound className="size-4" aria-hidden="true" /> Profile
           </Link>
+          {isAdmin && (
+            <Link role="menuitem" href="/admin" prefetch={false} onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-muted">
+              <ShieldCheck className="size-4" aria-hidden="true" /> Admin
+            </Link>
+          )}
           <Link role="menuitem" href="/logout" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-muted">
             <LogOut className="size-4" aria-hidden="true" /> Sign out
           </Link>

@@ -46,7 +46,7 @@ The quick path is **Discover → Imagine → Choose → Live it**. Visitors star
 
 ### Current feature inventory
 
-- **Auth:** Firebase email/password, Google, and email-link sign-in; httpOnly server **session cookie** minted at `POST /api/auth/session` and cleared at `DELETE`.
+- **Auth:** Firebase email/password, Google, and email-link sign-in; httpOnly server **session cookie** minted at `POST /api/auth/session` and cleared at `DELETE`. Only the configured admin sees **Admin** in the account menu. The session response supplies a display flag, never authorization.
 - **Questionnaire:** four parts (one per circle) driven by `src/constants/questions.ts`, deep-linkable via `?step=1-4`, saved on every step.
 - **Quick reflection:** `/ikigai-finder/quick` shows one prompt at a time. A watercolor map fills with excerpts from the person's own words. After four answers, they can explore Passion, Mission, Vocation, and Profession as pairs of answers with imagination prompts, or edit any answer. This map works without an account or AI call and is separate from the report's generated keywords. Returning visitors resume at the first unfinished prompt or the completed map.
 - **Ikigai generation:** server action `src/lib/generateIkigai.ts` (`TEXT_MODEL` in `src/constants/ai.ts`, low reasoning effort) using structured output (Zod schema, `Output.array`), streamed per completed statement via `@ai-sdk/rsc`, with validation, sanitization, rate limiting, and an "avoid these" list so "Generate more" returns new angles. Users can steer with guidance and edit the chosen statement's wording.

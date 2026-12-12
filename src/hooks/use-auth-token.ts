@@ -95,12 +95,15 @@ export function useAuthToken(
       try {
         const idToken = await getIdToken(started, true);
         if (generation !== epoch.current || auth.currentUser?.uid !== uid) return;
-        await createServerSession(idToken);
+        const { isAdmin } = await createServerSession(idToken);
         if (generation !== epoch.current || auth.currentUser?.uid !== uid) {
           await clearServerSession().catch(() => {});
+          return;
         }
+        useAuthStore.getState().setSessionAdmin(uid, isAdmin);
       } catch (err) {
         if (generation !== epoch.current || auth.currentUser?.uid !== uid) return;
+        useAuthStore.getState().setSessionAdmin(uid, false);
         if (shouldClearSessionAfterRefreshError(err)) {
           await clearServerSession().catch(() => {});
           return;

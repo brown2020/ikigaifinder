@@ -19,7 +19,10 @@ export interface AuthState {
   premium: boolean;
 }
 
-interface AuthActions {
+interface AuthStore extends AuthState {
+  /** Menu visibility only. Never part of the details synced to Firestore. */
+  isAdmin: boolean;
+  setSessionAdmin: (uid: string, isAdmin: boolean) => void;
   setAuthDetails: (details: Partial<AuthState>) => void;
   clearAuthDetails: () => void;
 }
@@ -39,12 +42,19 @@ const initialAuthState: AuthState = {
   premium: false,
 };
 
-export const useAuthStore = create<AuthState & AuthActions>()(
-  withDevtools("auth-store", (set) => ({
+export const useAuthStore = create<AuthStore>()(
+  withDevtools("auth-store", (set, get) => ({
     ...initialAuthState,
-    setAuthDetails: (details) => set(details, false, "auth/setDetails"),
+    isAdmin: false,
+    setSessionAdmin: (uid, isAdmin) => {
+      if (uid && uid === get().uid) set({ isAdmin }, false, "auth/sessionAdmin");
+    },
+    setAuthDetails: (details) => {
+      const changed = details.uid !== undefined && details.uid !== get().uid;
+      set(changed ? { ...details, isAdmin: false } : details, false, "auth/setDetails");
+    },
     // Only called once Firebase has resolved to "signed out", so auth is ready.
     clearAuthDetails: () =>
-      set({ ...initialAuthState, authReady: true }, false, "auth/clear"),
+      set({ ...initialAuthState, authReady: true, isAdmin: false }, false, "auth/clear"),
   }))
 );

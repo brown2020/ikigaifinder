@@ -1,6 +1,6 @@
 "use client";
 
-export async function createServerSession(idToken: string): Promise<void> {
+export async function createServerSession(idToken: string) {
   const response = await fetch("/api/auth/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -11,10 +11,11 @@ export async function createServerSession(idToken: string): Promise<void> {
     throw new Error(`Failed to create session (${response.status})`);
   }
 
-  const json = (await response.json().catch(() => null)) as { ok?: unknown } | null;
+  const json = (await response.json().catch(() => null)) as { ok?: unknown; isAdmin?: unknown } | null;
   if (json?.ok !== true) {
     throw new Error("Failed to create session");
   }
+  return { isAdmin: json.isAdmin === true };
 }
 
 export async function clearServerSession(): Promise<void> {

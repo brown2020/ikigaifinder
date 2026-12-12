@@ -84,7 +84,7 @@ Open [http://localhost:3000](http://localhost:3000). Deploy `firestore.rules` an
 
 ### Admin and gallery
 
-Set `ADMIN_UID` on the server for each intended deployment, then redeploy. Sign in as that Firebase user and open **My ikigai → Admin**. The directory checks the session on every request. A cold load or **Refresh users** scans Auth and Firestore user roots, then reads profile and journey fields in bounded batches. Cost scales with user count. Each server instance reuses only summaries for five minutes; a failed refresh can show a labeled stale snapshot up to 15 minutes old. Detail and card preview requests always read live data. No directory backfill or custom indexes are needed.
+Set `ADMIN_UID` on the server for each intended deployment, then redeploy. Sign in as that Firebase user and open **Account menu → Admin** or **My ikigai → Admin**. The directory checks the session on every request. A cold load or **Refresh users** scans Auth and Firestore user roots, then reads profile and journey fields in bounded batches. Cost scales with user count. Each server instance reuses only summaries for five minutes; a failed refresh can show a labeled stale snapshot up to 15 minutes old. Detail and card preview requests always read live data. No directory backfill or custom indexes are needed.
 
 In **Users** and **Gallery curation**, combine **Current format** or **Needs re-render** with the publication filters. Both use the same layout version as the bulk renderer. Neither includes accounts without a saved card. Choose **All formats** to clear the filter.
 
