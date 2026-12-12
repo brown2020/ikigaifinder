@@ -59,6 +59,19 @@ export function nextStep(
   }
 }
 
+export function stepSuggestions(current: NonNullable<ReturnType<typeof nextStep>>) {
+  const suggestions = [current];
+  if (current.committed) return suggestions;
+
+  current.experiment.steps.forEach((step, stepIndex) => {
+    if (step.done || stepIndex === current.stepIndex || !step.detail.trim()) return;
+    if (suggestions.some(({ detail }) => detail.trim() === step.detail.trim())) return;
+    // The reflection response explains the original follow-up, not the alternatives.
+    suggestions.push({ ...current, stepIndex, detail: step.detail, response: "" });
+  });
+  return suggestions;
+}
+
 export function recordAttempt(experiment: IkigaiExperiment, attempt: Attempt): IkigaiExperiment {
   const previous = experiment.attempts?.filter((item) => item.feeling !== null) ?? [];
   return {

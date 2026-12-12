@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, LockKeyhole, Pencil } from "lucide-react";
+import { Check, LockKeyhole, Pencil, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Textarea } from "@/components/ui/Input";
@@ -10,7 +10,7 @@ import { useIkigaiStore } from "@/zustand";
 import { trackJourney } from "@/firebase/analytics";
 import { hasCurrentReport } from "@/utils/journey";
 import { cn } from "@/utils/cn";
-import { nextStep } from "@/utils/nextStep";
+import { nextStep, stepSuggestions } from "@/utils/nextStep";
 import type { NextStepSaveError } from "@/types";
 
 const SAVE_ERRORS: Record<NextStepSaveError, string> = {
@@ -41,13 +41,17 @@ export default function ExperimentCard({ className }: { className?: string }) {
           <LockKeyhole className="size-3" aria-hidden="true" /> Private
         </span>
       </div>
-      <Step key={statement} {...step} />
+      <Step key={`${statement}:${step.experiment.revision ?? 0}`} {...step} />
     </Card>
   );
 }
 
-function useStepEditor({ experiment, stepIndex, detail }: StepProps) {
+function useStepEditor(initial: StepProps) {
   const saveStep = useIkigaiStore((s) => s.saveStep);
+  const suggestions = stepSuggestions(initial);
+  const [position, setPosition] = useState(0);
+  const step = suggestions[position] ?? initial;
+  const { experiment, stepIndex, detail } = step;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState<Feeling | "step" | null>(null);
   const [error, setError] = useState<NextStepSaveError | null>(null);
@@ -78,7 +82,11 @@ function useStepEditor({ experiment, stepIndex, detail }: StepProps) {
     setError(null);
     setDraft(draft ? null : { stepIndex, detail });
   };
-  return { draft, setDraft, error, saving, save, toggle };
+  const skip = () => {
+    setError(null);
+    setPosition((index) => (index + 1) % suggestions.length);
+  };
+  return { step, draft, setDraft, error, saving, save, toggle, skip, canSkip: !draft && suggestions.length > 1 };
 }
 
 function StepSummary({ experiment, stepIndex, detail, committed, response }: StepProps) {
@@ -101,16 +109,16 @@ function StepSummary({ experiment, stepIndex, detail, committed, response }: Ste
 }
 
 function Step(props: StepProps) {
-  const { experiment, stepIndex, detail, committed } = props;
+  const { step, draft, setDraft, error, saving, save, toggle, skip, canSkip } = useStepEditor(props);
+  const { experiment, stepIndex, detail, committed } = step;
   const { steps } = experiment;
-  const { draft, setDraft, error, saving, save, toggle } = useStepEditor(props);
   const checkIn = committed && !draft;
 
   return (
     <>
       {draft ? (
         <StepEditor steps={steps} initial={{ stepIndex, detail }} draft={draft} onChange={setDraft} disabled={!!saving} />
-      ) : <StepSummary {...props} />}
+      ) : <StepSummary {...step} />}
       {checkIn && (
         <fieldset className="mt-5" disabled={!!saving}>
           <legend className="text-sm font-medium">How did that feel?</legend>
@@ -140,6 +148,18 @@ function Step(props: StepProps) {
             I’ll try this
           </Button>
         )}
+        {canSkip && (
+          <Button
+            variant="neutral"
+            disabled={!!saving}
+            className="px-3 text-sm"
+            title="Show another suggestion"
+            rightIcon={<SkipForward className="size-3.5" aria-hidden="true" />}
+            onClick={skip}
+          >
+            Skip
+          </Button>
+        )}
         <Button
           variant="ghost"
           disabled={!!saving}
@@ -147,7 +167,7 @@ function Step(props: StepProps) {
           leftIcon={!draft && <Pencil className="size-3.5" aria-hidden="true" />}
           onClick={toggle}
         >
-          {draft ? "Cancel" : steps.length > 1 ? "Edit or switch" : "Edit step"}
+          {draft ? "Cancel" : !canSkip && steps.length > 1 ? "Edit or switch" : "Edit"}
         </Button>
       </div>
       {error && (

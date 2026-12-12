@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextStep, recordAttempt } from "./nextStep";
+import { nextStep, recordAttempt, stepSuggestions } from "./nextStep";
 
 const statement = "I help neighbors grow food.";
 const ideas = [
@@ -13,6 +13,33 @@ const legacy = {
 };
 
 describe("My next step", () => {
+  it("previews alternatives without recording a skip and saves only the chosen step", () => {
+    const first = nextStep(statement, ideas)!;
+    const suggestions = stepSuggestions(first);
+    expect(suggestions.map((step) => step.detail)).toEqual(ideas.map((idea) => idea.detail));
+    const { experiment, stepIndex, detail } = suggestions[1];
+    expect(experiment.attempts).toBeUndefined();
+    const saved = recordAttempt(experiment, { stepIndex, detail, feeling: null });
+    expect(saved.attempts).toEqual([{ stepIndex: 1, detail: ideas[1].detail, feeling: null }]);
+    const committed = nextStep(statement, [], saved)!;
+    expect(stepSuggestions(committed)).toEqual([committed]);
+  });
+
+  it("keeps the adaptive suggestion and offers only untried alternatives without its feedback", () => {
+    const first = nextStep(statement, [...ideas, { title: "Grow herbs", detail: "Plant basil." }])!;
+    const saved = recordAttempt(first.experiment, { stepIndex: 0, detail: first.detail, feeling: "Drained" });
+    const followUp = nextStep(statement, [], saved)!;
+    expect(stepSuggestions(followUp)).toEqual([
+      followUp,
+      expect.objectContaining({ stepIndex: 2, detail: "Plant basil.", response: "" }),
+    ]);
+  });
+
+  it("does not offer a skip to an empty or duplicate suggestion", () => {
+    const first = nextStep(statement, [ideas[0], ideas[0], { title: "Empty", detail: " " }])!;
+    expect(stepSuggestions(first)).toEqual([first]);
+  });
+
   it("starts from the current report and replaces another statement’s attempts", () => {
     const old = recordAttempt(legacy, { stepIndex: 1, detail: "Old plan", feeling: "Curious" });
     expect(nextStep("New", [], old)).toBeNull();
