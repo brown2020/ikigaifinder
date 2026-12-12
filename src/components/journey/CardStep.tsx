@@ -21,7 +21,6 @@ import { buildCoverPrompt } from "@/utils/promptUtils";
 import { useAuthStore, useIkigaiStore, useProfileStore } from "@/zustand";
 import { formatPersonName, usablePersonName } from "@/utils/personName";
 import { cn } from "@/utils/cn";
-import JourneyProgress from "./JourneyProgress";
 
 const CARD_ELEMENT_ID = "ikigai-card-capture";
 
@@ -121,7 +120,6 @@ export default function CardStep(): React.ReactElement {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-5 pb-16 pt-8 sm:px-8 sm:pt-10">
-      <JourneyProgress current="card" />
 
       <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-14">
         <div className="lg:sticky lg:top-24 lg:self-start">

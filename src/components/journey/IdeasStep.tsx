@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, ArrowRight, Blend, Eraser, Sparkles } from "lucide-react";
 import toast from "react-hot-toast";
 import AskFriends from "@/components/share/AskFriends";
+import SocialPortrait from "@/components/share/SocialPortrait";
+import { purposePortraits } from "@/utils/portraits";
+import { trackJourney } from "@/firebase/analytics";
+import { IKIGAI_CIRCLES } from "@/constants/ikigai";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Eyebrow } from "@/components/ui/Eyebrow";
@@ -65,6 +69,7 @@ function useIdeaList(
         list.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
       }
       const result = await generate({ answers, current, guidance: steer });
+      if (result && result.length > current.length) void trackJourney("futures_revealed");
       if (result) void updateIkigai({ ikigaiOptions: result, ikigaiGuidance: remembered });
     },
     [generate, answers, updateIkigai, listRef]
@@ -152,8 +157,9 @@ export default function IdeasStep(): React.ReactElement {
       ikigaiShortlist: shortlist,
       ...selectionHistory(ikigai, selected),
     });
-    if (ok) router.push("/generate-ikigai/report");
-    else toast.error("We couldn't save your choice. Please try again.");
+    if (!ok) return toast.error("We couldn't save your choice. Please try again.");
+    void trackJourney("purpose_chosen");
+    router.push("/generate-ikigai/report");
   };
 
   if (missingSection) return <MissingAnswers answers={ikigai.answers} section={missingSection} />;
@@ -221,7 +227,7 @@ export default function IdeasStep(): React.ReactElement {
 
       <div data-bottom-bar="always" className="fixed inset-x-0 bottom-14 z-30 border-t border-border bg-background/95 backdrop-blur sm:bottom-0">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
-          <ButtonLink href="/ikigai-finder?step=4" variant="ghost" className="px-2">
+          <ButtonLink href="/ikigai-finder/quick" variant="ghost" className="px-2">
             <ArrowLeft className="size-4" aria-hidden="true" /> Answers
           </ButtonLink>
           {selected && <p className="hidden min-w-0 truncate text-sm sm:block">Your choice: {selected.future?.title || displayStatement(selected.ikigai)}</p>}
@@ -234,7 +240,7 @@ export default function IdeasStep(): React.ReactElement {
             loadingText="Saving…"
             rightIcon={<ArrowRight className="size-4" aria-hidden="true" />}
           >
-            {selected ? "See my insights" : "Choose a future"}
+            {selected ? "See my purpose" : "Choose a future"}
           </Button>
         </div>
       </div>
@@ -350,16 +356,21 @@ function FuturesHeader({ first, waiting, onExplore }: {
 }) {
   const thread = first?.future?.thread;
   return (
-    <header className="mx-auto max-w-3xl py-8 text-center sm:py-10">
+    <header className="mx-auto max-w-3xl py-6 text-center">
+      <svg viewBox="0 0 80 80" aria-hidden="true" className="thread-bloom mx-auto mb-2 size-16 overflow-visible">
+        {IKIGAI_CIRCLES.map(({ id, color }, i) => (
+          <circle key={id} cx={[40, 26, 54, 40][i]} cy={[26, 40, 40, 54][i]} r="22" fill={color} opacity=".6" className="mix-blend-multiply" />
+        ))}
+      </svg>
       <Eyebrow className="flex items-center justify-center gap-3 before:h-px before:w-10 before:bg-paid after:h-px after:w-10 after:bg-paid">
         {waiting ? "Connecting your answers" : thread ? "A thread in your answers" : "Your possible futures"}
       </Eyebrow>
-      <h1 id="futures-heading" aria-live="polite" className="mt-3 font-display text-2xl font-medium leading-tight tracking-tight wrap-anywhere sm:text-3xl">
-        {waiting ? "Looking for what draws you in…" : thread || "Which direction feels like you?"}
+      <h1 id="futures-heading" aria-live="polite" className="mt-3 text-balance font-display text-2xl font-medium leading-tight tracking-tight wrap-anywhere sm:text-3xl">
+        {waiting ? "Looking for what draws you in…" : <span key={thread} className="block motion-safe:animate-rise">{thread || "Which direction feels like you?"}</span>}
       </h1>
-      <p className="mt-4 text-muted-foreground">
-        {thread && !waiting ? "Which future feels like you? " : ""}Pick one to explore. You can change your mind.
-      </p>
+      {!waiting && <p className="mt-4 text-balance text-muted-foreground">
+        {thread ? "Which one feels like the person you want to become?" : "Pick one to explore. You can change your mind."}
+      </p>}
       {first && !first.future && !waiting && (
         <Button variant="secondary" className="mt-4" onClick={onExplore}>
           Explore three new futures
@@ -381,15 +392,16 @@ function FuturesGrid({ ideas, selected, renderCard }: {
   const earlier = options.slice(count);
   return (
     <>
-      {!isGenerating && (
-        <div className="mb-6 flex justify-center empty:hidden">
-          <AskFriends ideas={current} selected={selected} />
-        </div>
-      )}
-      <ul className={cardGrid}>
+      <ul className={cn(cardGrid, "motion-safe:[&>li:nth-child(2)]:[animation-delay:100ms] motion-safe:[&>li:nth-child(3)]:[animation-delay:200ms]")}>
         {current.map(renderCard)}
         {isGenerating && ["first", "second", "third"].slice(count).map((slot) => <StatementSkeleton key={slot} />)}
       </ul>
+      {!isGenerating && (
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3 empty:hidden">
+          <AskFriends ideas={current} selected={selected} />
+          <SocialPortrait kind="futures" portraits={purposePortraits(current)} />
+        </div>
+      )}
       {count > 0 && earlier.length > 0 && (
         <details className="mt-6">
           <summary className="cursor-pointer py-3 text-center font-medium text-primary">

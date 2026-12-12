@@ -187,6 +187,17 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .thread-bloom circle {
+    transform-origin: center;
+    animation: gather 900ms ease-out both;
+  }
+  @keyframes gather {
+    from { opacity: 0; transform: scale(1.6); }
+    to { opacity: 0.6; transform: scale(1); }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { useAuthStore, useIkigaiStore } from "@/zustand";
-import { canGenerate, completedSteps, isSectionStarted, JOURNEY_STEPS, type JourneyStepKey } from "@/utils/journey";
+import { useIkigaiStore } from "@/zustand";
+import { completedSteps, isSectionStarted, JOURNEY_STEPS, type JourneyStepKey } from "@/utils/journey";
 import { cn } from "@/utils/cn";
 
 const STEP_COLORS: Partial<Record<JourneyStepKey, string>> = {
@@ -12,6 +12,13 @@ const STEP_COLORS: Partial<Record<JourneyStepKey, string>> = {
   mission: "#2f8a6d",
   vocation: "#c98a1b",
 };
+
+const stages = [
+  { key: "discover", label: "Discover", href: "/ikigai-finder/quick" },
+  { key: "ideas", label: "Imagine", href: "/generate-ikigai" },
+  { key: "report", label: "Choose", href: "/generate-ikigai/report" },
+  { key: "live", label: "Live it", href: "/dashboard" },
+];
 
 export default function JourneyProgress({
   current,
@@ -22,30 +29,24 @@ export default function JourneyProgress({
   onSelectSection?: (section: number) => void;
 }): React.ReactElement {
   const ikigai = useIkigaiStore((s) => s.ikigaiData);
-  const isGuest = !useAuthStore((s) => s.uid);
   const done = completedSteps(ikigai);
-  const ready = canGenerate(ikigai.answers);
-  const currentIndex = JOURNEY_STEPS.findIndex((s) => s.key === current);
+  const steps = onSelectSection ? JOURNEY_STEPS.slice(0, 4) : stages;
+  const currentIndex = steps.findIndex((s) => s.key === current);
 
   const isReachable = (index: number) => {
     if (index <= currentIndex) return true;
-    if (index < 4) return ikigai.answers.slice(0, index).every(isSectionStarted);
-    if (isGuest) return false;
-    if (index === 4) return ready;
-    return done.has("ideas");
+    if (onSelectSection) return ikigai.answers.slice(0, index).every(isSectionStarted);
+    return done.has(index === 2 ? "ideas" : "report");
   };
 
   return (
     <nav aria-label="Journey progress" className="w-full">
-      <p className="mb-3 text-xs font-medium text-muted-foreground sm:hidden">
-        Step {currentIndex + 1} of {JOURNEY_STEPS.length} · {JOURNEY_STEPS[currentIndex]?.label}
-      </p>
-      <ol className="grid grid-cols-7 gap-1.5 sm:gap-2">
-        {JOURNEY_STEPS.map((step, index) => {
+      <ol className="grid grid-cols-4 gap-1.5 sm:gap-2">
+        {steps.map((step, index) => {
           const isCurrent = step.key === current;
-          const isDone = done.has(step.key);
+          const isDone = onSelectSection ? done.has(JOURNEY_STEPS[index].key) : index < currentIndex;
           const reachable = isReachable(index);
-          const color = STEP_COLORS[step.key] ?? "#b8401a";
+          const color = onSelectSection ? STEP_COLORS[JOURNEY_STEPS[index].key] : "var(--shu)";
           const bar = (
             <>
               <span
@@ -54,11 +55,11 @@ export default function JourneyProgress({
               />
               <span
                 className={cn(
-                  "mt-2 hidden items-center gap-1 text-xs font-medium sm:flex",
+                  "mt-2 flex items-center gap-1 text-[0.68rem] font-medium sm:text-xs",
                   isCurrent ? "text-foreground" : "text-muted-foreground"
                 )}
               >
-                {isDone && !isCurrent && <Check className="size-3" aria-hidden="true" />}
+                {isDone && !isCurrent && <Check className="hidden size-3 sm:block" aria-hidden="true" />}
                 {step.label}
               </span>
             </>
@@ -67,7 +68,7 @@ export default function JourneyProgress({
           return (
             <li key={step.key}>
               {reachable && !isCurrent ? (
-                onSelectSection && index < 4 ? (
+                onSelectSection ? (
                   <button type="button" onClick={() => onSelectSection(index + 1)} aria-label={label} className="block w-full rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {bar}
                   </button>

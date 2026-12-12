@@ -11,6 +11,7 @@ import { purposePortraits } from "@/utils/portraits";
 import { useAuthStore } from "@/zustand";
 import type { FriendPoll, IkigaiData, PurposePortrait as Portrait } from "@/types";
 import PurposePortrait from "./PurposePortrait";
+import SocialPortrait from "./SocialPortrait";
 
 interface Props {
   ideas: IkigaiData[];
@@ -165,7 +166,12 @@ function Picks({ poll, choice, pending, refresh, end }: {
       ) : (
         <>
           {total < 100 ? <InviteLink token={poll.token} /> : <p>This invitation has reached 100 votes.</p>}
-          <p className="mt-3 text-center text-xs text-muted-foreground">Only you see the totals. To share a different set, end this invitation first.</p>
+          {total > 0 && (
+            <div className="mt-3 text-center">
+              <SocialPortrait kind="friends" portraits={poll.portraits} counts={poll.counts} />
+            </div>
+          )}
+          <p className="mt-3 text-center text-xs text-muted-foreground">Vote counts stay private unless you share the story. End this invitation to share a different set.</p>
           <Button variant="ghost" size="sm" fullWidth className="mt-2" onClick={() => setConfirm(true)}>End invitation</Button>
         </>
       )}
