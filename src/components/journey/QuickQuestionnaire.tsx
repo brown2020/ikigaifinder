@@ -149,24 +149,11 @@ export default function QuickQuestionnaire(): React.ReactElement {
               registration={register(id, { validate: validateQuickAnswer })}
             />
             {error && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
-            <div role="group" aria-label="Choose any that fit or write your own answer" className="flex flex-wrap gap-2">
-              {starters[current.circle.id].map((text) => {
-                const pressed = values[id]?.split("\n").some((line) => line.trim() === text) ?? false;
-                const Icon = pressed ? Check : Plus;
-                return (
-                  <button
-                    key={text}
-                    type="button"
-                    aria-pressed={pressed}
-                    onClick={() => changeAnswer(toggleStarter(getValues(id), text))}
-                    className={cn("inline-flex min-h-10 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-ring lg:px-3 lg:text-sm",
-                      pressed ? "border-primary bg-primary-soft text-primary-hover" : "border-border bg-card hover:border-primary")}
-                  >
-                    <Icon className="size-3.5 text-primary" aria-hidden="true" /> {text}
-                  </button>
-                );
-              })}
-            </div>
+            <AnswerStarters
+              circle={current.circle.id}
+              answer={values[id]}
+              onToggle={(text) => changeAnswer(toggleStarter(getValues(id), text))}
+            />
           </div>
         ) : (
           <PurposeConnections answers={answers} selected={connection} onSelect={setConnection} onEdit={edit} />
@@ -194,6 +181,36 @@ export default function QuickQuestionnaire(): React.ReactElement {
         )}
       </div>
     </form>
+  );
+}
+
+function AnswerStarters({ circle, answer = "", onToggle }: {
+  circle: CircleId;
+  answer?: string;
+  onToggle: (text: string) => void;
+}) {
+  const lines = answer.split("\n").map((line) => line.trim());
+  return (
+    <div role="group" aria-label="Choose any that fit or write your own answer" className="flex flex-wrap gap-2">
+      {starters[circle].map((text) => {
+        const pressed = lines.includes(text);
+        const Icon = pressed ? Check : Plus;
+        return (
+          <button
+            key={text}
+            type="button"
+            aria-pressed={pressed}
+            onClick={() => onToggle(text)}
+            className={cn(
+              "inline-flex min-h-10 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-ring lg:px-3 lg:text-sm",
+              pressed ? "border-primary bg-primary-soft text-primary-hover" : "border-border bg-card hover:border-primary"
+            )}
+          >
+            <Icon className="size-3.5 text-primary" aria-hidden="true" /> {text}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
