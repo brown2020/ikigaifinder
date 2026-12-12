@@ -15,8 +15,8 @@ export default function PrivacyPolicy() {
   return (
     <LegalDocument title="Privacy Policy" effectiveDate="December 12, 2026" sections={sections}>
       {company.companyName} operates Ikigai Finder AI on the web and in the mobile app.
-      Your reflections are not public by default. You decide whether to publish a card,
-      submit it to the gallery or invite friends to vote. These are separate choices.
+      Your reflections are not public by default. You decide whether to publish a card
+      or invite friends to vote. Published cards may be featured in our community gallery.
     </LegalDocument>
   );
 }
@@ -51,7 +51,7 @@ const sections = [
     content: (
       <>
         <p><strong>Public page.</strong> Publishing makes your saved card, the name on it, statement and matching map words accessible to anyone with the link, including search engines. The URL includes your account ID. Saving a replacement card updates the published page. Unpublish it in My ikigai to stop public access.</p>
-        <p><strong>Gallery.</strong> Only cards you submit are eligible for review. If selected, your card, chosen card name and page link appear in the public gallery. Withdraw it to leave the gallery while keeping the page live. Unpublishing or saving a replacement card removes the submission.</p>
+        <p><strong>Gallery.</strong> Our team can select any published card, including one published earlier, for the public gallery. The gallery shows the card, your chosen card name, statement and a link to your public page. It does not add your account email or other profile details. Unpublishing or saving a replacement card removes the featured card. A replacement must be selected again.</p>
         <p><strong>Friend invitations.</strong> Anyone with an invitation link can view the three titles, qualities and statements you previewed and vote without signing in. Changing answers or unpublishing a card does not change the invitation. End it in My ikigai to remove the invitation, vote totals and server-side voting markers.</p>
         <p>To limit repeat votes, we save a random code in the voter’s browser and store a hashed marker for that invitation separately from the totals. We check whether a signed-in voter owns the invitation. We don’t attach a name or account to a vote. The creator sees totals, not individual votes.</p>
         <p><strong>Exports.</strong> Story images are created in your browser and may include statements and vote totals. Review them before sharing. We can’t recall downloads, screenshots, cached previews or copies other people or platforms keep.</p>

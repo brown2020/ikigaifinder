@@ -1,29 +1,38 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import type { DocumentData } from "firebase-admin/firestore";
+import type { DocumentData, DocumentSnapshot } from "firebase-admin/firestore";
 import { adminBucket, adminDb } from "@/firebase/firebaseAdmin";
+import { galleryOwners } from "@/lib/adminDirectory";
 import { allowedImageType, MAX_MEDIA_BYTES } from "@/lib/mediaBytes";
-import type { GalleryCard, GalleryStatus } from "@/types";
+import type { AdminGalleryCard, GalleryCard, GalleryFilter } from "@/types";
 import { displayStatement, shownStatement } from "@/utils/ikigaiList";
 import { usablePersonName } from "@/utils/personName";
 import { mediaUrlForPath, savedCoverPath } from "@/utils/storageUrl";
 
 const PAGE_SIZE = 24;
 const source = (uid: string) => adminDb.doc(`ikigaiUsers/${uid}/ikigai/main`);
-const submission = (uid: string) => adminDb.doc(`_ikigaiGallery/${uid}`);
-const fields = ["ikigaiSharableUrl", "ikigaiCoverImage", "ikigaiCardStatement", "ikigaiSelected.ikigai", "ikigaiCardName", "ikigaiImage"];
+const approval = (uid: string) => adminDb.doc(`_ikigaiGallery/${uid}`);
+const fields = ["ikigaiSharableUrl", "ikigaiCoverImage", "ikigaiCardStatement", "ikigaiSelected.ikigai", "ikigaiCardName"];
+const hash = (values: unknown[]) => createHash("sha256").update(JSON.stringify(values)).digest("hex");
 
 // Only the name chosen for the card is public. Never fall back to account or profile details.
-function publicCard(uid: string, data?: DocumentData) {
-  if (data?.ikigaiSharableUrl !== true || typeof data.ikigaiCoverImage !== "string") return null;
-  const path = savedCoverPath(uid, data.ikigaiCoverImage);
-  if (!path) return null;
-  const statement = displayStatement(shownStatement(path, data.ikigaiCardStatement, data.ikigaiSelected?.ikigai) ?? "");
-  if (!statement || statement.length > 2000) return null;
+function savedCard(uid: string, snapshot: DocumentSnapshot) {
+  const data = snapshot.data();
+  const path = savedCoverPath(uid, data?.ikigaiCoverImage);
+  if (!data || !path) return null;
+  const text = displayStatement(shownStatement(path, data.ikigaiCardStatement, data.ikigaiSelected?.ikigai) ?? "");
+  const statement = text.length <= 2000 ? text : "";
   const name = typeof data.ikigaiCardName === "string" ? usablePersonName(data.ikigaiCardName) : "";
-  const fingerprint = createHash("sha256").update(JSON.stringify([path, name, statement])).digest("hex");
-  return { path, name, statement, fingerprint };
+  const fingerprint = hash([path, name, statement]);
+  // Older exports used ISO dates in the filename. Journey updates can be much newer than the card.
+  const file = path.split("/").at(-1)?.replace(/\.png$/, "") ?? "";
+  const timestamp = /^\d{13}$/.test(file) ? Number(file) : /^\d{4}-\d{2}-\d{2}T/.test(file) ? Date.parse(file) : 0;
+  const savedAt = timestamp > 0 && timestamp < 1e13 ? timestamp : Math.floor(snapshot.updateTime?.toMillis() ?? 0);
+  return { uid, path, name, statement, fingerprint, savedAt, published: data.ikigaiSharableUrl === true, updated: snapshot.updateTime };
 }
+
+type SavedCard = NonNullable<ReturnType<typeof savedCard>>;
+type InventoryRow = { card: SavedCard; issues: string[]; featured: boolean; generation?: string | null };
 
 async function imageGeneration(path: string) {
   try {
@@ -31,79 +40,128 @@ async function imageGeneration(path: string) {
     if (!allowedImageType(metadata.contentType) || !metadata.generation || Number(metadata.size) > MAX_MEDIA_BYTES) return null;
     return String(metadata.generation);
   } catch (error) {
-    if ((error as { code?: number })?.code === 404) return null;
+    if (String((error as { code?: unknown })?.code) === "404") return null;
     throw error;
   }
 }
 
-async function currentCard(uid: string, data?: DocumentData, entry?: DocumentData): Promise<GalleryCard | null> {
-  if (!entry) return null;
-  const card = publicCard(uid, data);
-  if (!card || card.fingerprint !== entry.fingerprint || !entry.generation) return null;
+function matchesApproval(card: SavedCard, entry?: DocumentData) {
+  return Boolean(card.published && card.statement && entry?.featured && (!entry.submitted || entry.featured === entry.submitted)
+    && entry.fingerprint === card.fingerprint && entry.generation);
+}
+
+function versionOf(card: SavedCard, generation: string) {
+  return hash([card.fingerprint, generation, card.updated?.seconds, card.updated?.nanoseconds]);
+}
+
+const pinnedImage = (path: string, generation: string) => `${mediaUrlForPath(path)}&generation=${generation}`;
+
+async function approvedCard(card: SavedCard | null, entry?: DocumentData): Promise<GalleryCard | null> {
+  if (!card || !entry || !matchesApproval(card, entry)) return null;
   if (await imageGeneration(card.path) !== entry.generation) return null;
   return {
-    uid, name: card.name, statement: card.statement, version: entry.submitted,
-    featured: entry.featured === entry.submitted,
-    image: `${mediaUrlForPath(card.path)}&generation=${entry.generation}`,
+    uid: card.uid, name: card.name, statement: card.statement, version: entry.featured,
+    image: pinnedImage(card.path, entry.generation),
   };
-}
-
-export async function ownerGalleryStatus(uid: string): Promise<GalleryStatus> {
-  const [entry, data] = await adminDb.getAll(submission(uid), source(uid), {
-    fieldMask: [...fields, "submitted", "featured", "fingerprint", "generation"],
-  });
-  const card = await currentCard(uid, data.data(), entry.data());
-  return card ? (card.featured ? "featured" : "pending") : "none";
-}
-
-export async function submitCard(uid: string, expectedImage: string): Promise<GalleryStatus> {
-  return adminDb.runTransaction(async (tx) => {
-    const [data, entry] = await tx.getAll(source(uid), submission(uid), {
-      fieldMask: [...fields, "fingerprint", "generation", "featured"],
-    });
-    const card = publicCard(uid, data.data());
-    if (!card || mediaUrlForPath(card.path) !== expectedImage) return "none";
-    const generation = await imageGeneration(card.path);
-    if (!generation) return "none";
-    if (entry.get("fingerprint") === card.fingerprint && entry.get("generation") === generation) {
-      return entry.get("featured") ? "featured" : "pending";
-    }
-    // A new submission of the same image must not inherit a previous review.
-    const submitted = `${Date.now()}-${randomUUID()}`;
-    tx.set(entry.ref, { submitted, pending: submitted, fingerprint: card.fingerprint, generation });
-    return "pending";
-  });
 }
 
 export async function reviewCard(uid: string, version: string, feature: boolean) {
   return adminDb.runTransaction(async (tx) => {
-    const [entry, data] = await tx.getAll(submission(uid), source(uid), {
+    const [entry, data] = await tx.getAll(approval(uid), source(uid), {
       fieldMask: [...fields, "submitted", "featured", "fingerprint", "generation"],
     });
-    if (entry.get("submitted") !== version) return false;
-    const card = await currentCard(uid, data.data(), entry.data());
-    if (!card || card.featured === feature) return false;
-    const { fingerprint, generation } = entry.data()!;
-    tx.set(entry.ref, { submitted: version, fingerprint, generation, [feature ? "featured" : "pending"]: version });
+    const card = savedCard(uid, data);
+    if (!card?.published || !card.statement) return false;
+    const generation = await imageGeneration(card.path);
+    if (!generation || versionOf(card, generation) !== version) return false;
+    const featured = matchesApproval(card, entry.data()) && entry.get("generation") === generation;
+    if (featured === feature) return false;
+    if (feature) {
+      tx.set(entry.ref, { featured: `${String(card.savedAt).padStart(13, "0")}-${randomUUID()}`, fingerprint: card.fingerprint, generation });
+    } else {
+      tx.delete(entry.ref);
+    }
     return true;
   });
 }
 
-// Each view has its own single-field index. Only featured entries have a featured sort key.
-export async function galleryPage(view: "submitted" | "pending" | "featured", after?: string, qualified = false) {
-  let query = adminDb.collection("_ikigaiGallery").orderBy(view, "desc");
+/** Public reads start only from explicit approvals, never from the admin inventory. */
+export async function galleryPage(after?: string) {
+  let query = adminDb.collection("_ikigaiGallery").orderBy("featured", "desc");
   if (after && /^\d{13}-[0-9a-f-]{36}$/.test(after)) query = query.startAfter(after);
   const { docs } = await query.limit(PAGE_SIZE + 1).get();
   const page = docs.slice(0, PAGE_SIZE);
   if (!page.length) return { cards: [], next: null };
   const sources = await adminDb.getAll(...page.map((doc) => source(doc.id)), { fieldMask: fields });
-  const cards = await Promise.all(page.map((doc, i) => {
-    const data = sources[i].data();
-    if (qualified && (!publicCard(doc.id, data)?.name || !savedCoverPath(doc.id, data?.ikigaiImage))) return null;
-    return currentCard(doc.id, data, doc.data());
-  }));
+  const cards = await Promise.all(page.map((doc, i) => approvedCard(savedCard(doc.id, sources[i]), doc.data())));
   return {
     cards: cards.filter((card) => card !== null),
-    next: docs.length > PAGE_SIZE ? String(page[PAGE_SIZE - 1].get(view)) : null,
+    next: docs.length > PAGE_SIZE ? String(page[PAGE_SIZE - 1].get("featured")) : null,
   };
+}
+
+/** Admin only. The saved journey, including pre-gallery publications, determines eligibility. */
+export async function adminGalleryPage(filter: GalleryFilter, qualified: boolean, requestedPage: number) {
+  const [journeys, approvals] = await Promise.all([
+    adminDb.collectionGroup("ikigai").select(...fields, "ikigaiImage").get(),
+    adminDb.collection("_ikigaiGallery").orderBy("featured").get(),
+  ]);
+  const entries = new Map(approvals.docs.map((doc) => [doc.id, doc.data()]));
+  const inventory = journeys.docs.flatMap<InventoryRow>((doc) => {
+    const uid = /^ikigaiUsers\/([A-Za-z0-9]{1,128})\/ikigai\/main$/.exec(doc.ref.path)?.[1];
+    const card = uid && savedCard(uid, doc);
+    if (!card) return [];
+    const issues: string[] = [];
+    if (!card.name) issues.push("No card name");
+    if (!card.statement) issues.push("No statement");
+    if (!savedCoverPath(card.uid, doc.get("ikigaiImage"))) issues.push("Default background");
+    return [{ card, issues, featured: false }];
+  });
+  const approved = inventory.filter(({ card }) => matchesApproval(card, entries.get(card.uid)));
+  // Verify approved images before filtering, without probing every unfeatured image in Storage.
+  let offset = 0;
+  async function checkNext(): Promise<void> {
+    const row = approved[offset++];
+    if (!row) return;
+    try {
+      row.generation = await imageGeneration(row.card.path);
+      row.featured = row.generation === entries.get(row.card.uid)?.generation;
+    } catch {
+      // Keep the recorded selection visible but don't offer actions on an unverified image.
+      row.generation = null;
+      row.featured = true;
+    }
+    return checkNext();
+  }
+  await Promise.all(Array.from({ length: Math.min(12, approved.length) }, checkNext));
+  const published = inventory.filter(({ card }) => card.published).length;
+  const featured = inventory.filter((row) => row.featured).length;
+  const matching = inventory.filter(({ card, featured, issues }) => {
+    if (qualified && issues.length) return false;
+    switch (filter) {
+      case "published": return card.published;
+      case "unpublished": return !card.published;
+      case "candidates": return card.published && !featured;
+      case "featured": return featured;
+      case "all": return true;
+    }
+  }).sort((a, b) => b.card.savedAt - a.card.savedAt || a.card.uid.localeCompare(b.card.uid));
+  const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
+  const page = Math.min(requestedPage, pages);
+  const rows = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const [owners, previews] = await Promise.all([
+    galleryOwners(rows.map(({ card }) => card.uid)),
+    Promise.all(rows.map(async ({ card, generation }) => {
+      if (!card.published) return { image: `/api/admin/users/${card.uid}/cover`, version: "" };
+      const current = generation === undefined ? await imageGeneration(card.path).catch(() => null) : generation;
+      return current
+        ? { image: pinnedImage(card.path, current), version: versionOf(card, current) }
+        : { image: "", version: "" };
+    })),
+  ]);
+  const cards: AdminGalleryCard[] = rows.map(({ card, issues, featured }, i) => ({
+    uid: card.uid, name: card.name, statement: card.statement, published: card.published,
+    featured, issues, ...owners[i], ...previews[i],
+  }));
+  return { cards, page, pages, matching: matching.length, total: inventory.length, published, featured };
 }

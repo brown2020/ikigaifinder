@@ -59,6 +59,22 @@ async function userRoots() {
 
 const refs = (uid: string) => ["settings/profile", "ikigai/main"].map((suffix) => adminDb.doc(`ikigaiUsers/${uid}/${suffix}`));
 
+/** Resolve only the visible curation page. Account attribution never goes into the public gallery. */
+export async function galleryOwners(uids: string[]) {
+  if (!uids.length) return [];
+  const [accounts, docs] = await Promise.all([
+    adminAuth.getUsers(uids.map((uid) => ({ uid }))),
+    adminDb.getAll(...uids.flatMap((uid) => [
+      adminDb.doc(`ikigaiUsers/${uid}`), adminDb.doc(`ikigaiUsers/${uid}/settings/profile`),
+    ]), { fieldMask: [...rootFields, "profile.firstName", "profile.lastName", "profile.displayName", "profile.email"] }),
+  ]);
+  const users = new Map(accounts.users.map((account) => [account.uid, account]));
+  return uids.map((uid, index) => {
+    const { name, email } = summary(uid, users.get(uid), docs[index * 2].data(), docs[index * 2 + 1].get("profile"));
+    return { owner: name, email };
+  });
+}
+
 async function readDirectory() {
   const [accounts, roots] = await Promise.all([identities(), userRoots()]);
   const ids = [...new Set([...accounts.keys(), ...roots.keys()])];

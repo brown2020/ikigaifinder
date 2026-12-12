@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Download, Globe, Link2, Lock } from "lucide-react";
 import toast from "react-hot-toast";
@@ -10,8 +10,7 @@ import {
   LinkedinShareButton,
 } from "react-share";
 import { Button } from "@/components/ui/Button";
-import { publicationStatus, setGallerySubmission } from "@/lib/galleryActions";
-import type { GalleryStatus } from "@/types";
+import { publicationStatus } from "@/lib/galleryActions";
 import { absoluteSiteUrl } from "@/utils/siteUrl";
 import { downloadImage } from "@/utils/downloadImage";
 import { cn } from "@/utils/cn";
@@ -111,7 +110,9 @@ export default function SharePanel({ userId, coverImage, initialSharable, onShar
               {sharable ? "Published" : "Private"}
             </p>
             <p className="text-sm text-muted-foreground">
-              {sharable ? "Anyone with the link can see your card and ikigai map." : "Publishing makes your card and ikigai map public. The gallery is optional."}
+              {sharable ? "Anyone can see your card and ikigai map." : "Publishing makes your card and ikigai map public."}{" "}
+              Our team may feature published cards in the{" "}
+              <Link href="/gallery" prefetch={false} className="text-primary underline">community gallery</Link>.
             </p>
           </div>
         </div>
@@ -139,7 +140,6 @@ export default function SharePanel({ userId, coverImage, initialSharable, onShar
               Email
             </EmailShareButton>
           </div>
-          <GallerySubmission key={coverImage} userId={userId} coverImage={coverImage} disabled={updating} />
         </div>
       )}
 
@@ -157,51 +157,6 @@ export default function SharePanel({ userId, coverImage, initialSharable, onShar
       {sharable && (
         <Button variant="ghost" className="mt-2 text-sm text-muted-foreground" fullWidth isLoading={updating} onClick={toggle}>
           Unpublish page
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function GallerySubmission({ userId, coverImage, disabled }: Pick<SharePanelProps, "userId" | "coverImage"> & { disabled: boolean }) {
-  const [status, setStatus] = useState<GalleryStatus | "loading" | "error">("loading");
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    void publicationStatus(userId).then((result) => {
-      if (active) setStatus(result?.sharable && result.coverImage === coverImage ? result.gallery : "error");
-    }).catch(() => { if (active) setStatus("error"); });
-    return () => { active = false; };
-  }, [userId, coverImage]);
-
-  const change = async () => {
-    setSaving(true);
-    const submit = status === "none";
-    const result = await setGallerySubmission(userId, submit ? coverImage : null).catch(() => null);
-    if (!result || (submit && result === "none")) {
-      toast.error("Couldn’t confirm this card. Refresh and try again.");
-    } else {
-      setStatus(result);
-    }
-    setSaving(false);
-  };
-
-  return (
-    <div className="rounded-xl bg-muted p-4 text-sm">
-      <Link href="/gallery" className="font-semibold hover:underline">Community gallery</Link>
-      <p role="status" className="mt-1 text-muted-foreground">
-        {({
-          loading: "Checking your card…",
-          error: "Refresh to check your gallery status.",
-          none: "Submit this card for review to be featured with your chosen name and a link to your page.",
-          pending: "Submitted for review. Your page is public, but it isn’t featured.",
-          featured: "Your card is featured. You can remove it here and keep the public link.",
-        })[status]}
-      </p>
-      {status !== "loading" && status !== "error" && (
-        <Button size="sm" variant="neutral" disabled={disabled} isLoading={saving} className="mt-3" onClick={change}>
-          {status === "none" ? "Submit to gallery" : status === "pending" ? "Withdraw submission" : "Remove from gallery"}
         </Button>
       )}
     </div>

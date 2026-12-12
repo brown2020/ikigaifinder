@@ -2,25 +2,29 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ButtonLink } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
-import GalleryTile from "@/components/share/GalleryTile";
 import { adminSession } from "@/lib/auth/admin";
-import { galleryPage } from "@/lib/gallery";
-import { AdminGate, ReviewButton } from "./_components/admin-page";
+import { adminGalleryPage } from "@/lib/gallery";
+import type { GalleryFilter } from "@/types";
+import { AdminGate, CurationCard, GalleryOptions, RefreshCards } from "./_components/admin-page";
 import UserDirectory from "./_components/UserDirectory";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
+export const maxDuration = 300;
 
-const tabs = [
-  ["users", "Users"], ["pending", "For review"], ["featured", "In gallery"], ["submitted", "All submissions"],
-] as const;
+const tabs = [["users", "Users"], ["gallery", "Gallery curation"]] as const;
+const filters = [
+  ["published", "All published"], ["candidates", "Not in gallery"], ["featured", "In gallery"],
+  ["unpublished", "Unpublished"], ["all", "All saved cards"],
+] as const satisfies ReadonlyArray<readonly [GalleryFilter, string]>;
 
-type Props = { searchParams: Promise<{ view?: string; after?: string; qualified?: string }> };
+type Params = { view?: string; filter?: string; qualified?: string; page?: string };
+type Props = { searchParams: Promise<Params> };
 
 export default async function AdminPage({ searchParams }: Props) {
   const uid = await adminSession();
   if (!uid) redirect("/");
-  const { view, after, qualified } = await searchParams;
-  const active = view === "gallery" ? "pending" : tabs.find(([id]) => id === view)?.[0] ?? "users";
+  const params = await searchParams;
+  const active = ["gallery", "pending", "featured", "submitted"].includes(params.view ?? "") ? "gallery" : "users";
   return (
     <AdminGate uid={uid}>
       <section className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8">
@@ -36,37 +40,75 @@ export default async function AdminPage({ searchParams }: Props) {
             </ButtonLink>
           ))}
         </nav>
-        {active === "users" ? <UserDirectory /> : <Queue view={active} after={after} qualified={qualified === "1"} />}
+        {active === "users" ? <UserDirectory /> : <Queue {...params} />}
       </section>
     </AdminGate>
   );
 }
 
-async function Queue({ view, after, qualified }: { view: "pending" | "featured" | "submitted"; after?: string; qualified: boolean }) {
-  const { cards, next } = await galleryPage(view, after, qualified);
-  const base = `/admin?view=${view}`;
-  const href = qualified ? `${base}&qualified=1` : base;
+function galleryHref(filter: GalleryFilter, qualified: boolean, page = 1) {
+  return `/admin?view=gallery&filter=${filter}${qualified ? "&qualified=1" : ""}${page > 1 ? `&page=${page}` : ""}`;
+}
+
+function emptyMessage(filter: GalleryFilter, qualified: boolean, published: number) {
+  if (qualified) return "No cards match. Turn off the name, statement and background filter to see more.";
+  if (filter === "featured") return "No featured cards yet. Choose one from All published.";
+  if (filter === "candidates" && published) return "Every published card is already in the gallery.";
+  if (filter === "unpublished") return "No unpublished cards.";
+  if (filter === "all") return "No saved cards yet.";
+  return "No published cards yet.";
+}
+
+async function Queue(params: Params) {
+  const fallback = params.view === "pending" ? "candidates" : params.view === "featured" ? "featured" : "published";
+  const filter = filters.find(([id]) => id === params.filter)?.[0] ?? fallback;
+  const qualified = params.qualified === "1";
+  const requestedPage = Math.max(1, Math.floor(Number(params.page)) || 1);
+  const result = await adminGalleryPage(filter, qualified, requestedPage).catch((error: unknown) => {
+    console.error("Gallery curation read failed:", error instanceof Error ? error.name : "unknown");
+    return null;
+  });
+  if (!result) return (
+    <p role="alert">Couldn’t load saved cards. <RefreshCards /></p>
+  );
+  const { cards, matching, page, pages, published, featured, total } = result;
+  const counts = { published, candidates: published - featured, featured, unpublished: total - published, all: total };
   return (
     <>
-      <p className="mb-3 text-muted-foreground">Only submitted cards appear here. Removing a card keeps its owner’s public page live.</p>
-      <ButtonLink className="mb-5" variant="neutral" size="sm" prefetch={false} href={qualified ? base : `${base}&qualified=1`}>
-        {qualified ? "Show all cards" : "Only named cards with custom backgrounds"}
-      </ButtonLink>
-      {!cards.length && <p className="rounded-xl border border-border bg-card p-6">No matching cards on this page.</p>}
+      <p className="mb-5 text-muted-foreground">
+        Choose published cards for the public gallery. Unpublished cards are preview-only.
+        Saving a new card or unpublishing removes it from the gallery.
+      </p>
+      <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
+        <nav aria-label="Filter cards" className="flex flex-wrap gap-2">
+          {filters.map(([id, label]) => (
+            <ButtonLink key={id} size="sm" prefetch={false} href={galleryHref(id, qualified)} scroll={false}
+              aria-current={filter === id ? "page" : undefined} variant={filter === id ? "primary" : "neutral"}>
+              {label} ({counts[id]})
+            </ButtonLink>
+          ))}
+        </nav>
+        <GalleryOptions qualified={qualified} href={galleryHref(filter, !qualified)} />
+      </div>
+      <div className="my-5 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <p role="status">{matching} matching · {cards.length} shown · Newest cards first</p>
+        <ButtonLink href="/gallery" variant="ghost" size="sm" prefetch={false}>View public gallery</ButtonLink>
+      </div>
+      {!cards.length && (
+        <p className="rounded-xl border border-border bg-card p-6">
+          {emptyMessage(filter, qualified, published)}
+        </p>
+      )}
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map((card) => (
-          <article key={card.version} className="flex flex-col rounded-2xl border border-border bg-card p-4">
-            <GalleryTile card={card} />
-            <p className="my-4 grow text-sm wrap-anywhere">{card.statement}</p>
-            <ReviewButton uid={card.uid} version={card.version} featured={card.featured} />
-          </article>
-        ))}
+        {cards.map((card) => <CurationCard key={`${card.uid}:${card.version}`} card={card} />)}
       </div>
-      <div className="mt-6 flex flex-wrap gap-3">
-        {after && <ButtonLink href={href} variant="neutral">Newest</ButtonLink>}
-        {next && <ButtonLink href={`${href}&after=${next}`} variant="neutral">Next cards</ButtonLink>}
-        <ButtonLink href="/gallery" variant="ghost">View gallery</ButtonLink>
-      </div>
+      {pages > 1 && (
+        <nav aria-label="Gallery curation pages" className="mt-6 flex flex-wrap items-center justify-center gap-4">
+          {page > 1 && <ButtonLink prefetch={false} href={galleryHref(filter, qualified, page - 1)} variant="neutral">Previous</ButtonLink>}
+          <span>Page {page} of {pages}</span>
+          {page < pages && <ButtonLink prefetch={false} href={galleryHref(filter, qualified, page + 1)} variant="neutral">Next</ButtonLink>}
+        </nav>
+      )}
     </>
   );
 }

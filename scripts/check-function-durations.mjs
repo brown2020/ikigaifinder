@@ -10,7 +10,7 @@ for (const [entry, route] of Object.entries(routes)) {
 
   let minimum = 60;
   if (["/api/media", "/api/downloadImage", "/api/admin/users/[uid]/cover"].includes(route)) minimum = 120;
-  if (["/api/account", "/api/admin/users"].includes(route) || /^\/generate-ikigai(?:\/|$)/.test(route)) minimum = 300;
+  if (["/admin", "/api/account", "/api/admin/users"].includes(route) || /^\/generate-ikigai(?:\/|$)/.test(route)) minimum = 300;
   const duration = functions[route]?.maxDuration;
   assert.ok(duration >= minimum, `${route}: expected at least ${minimum}s, got ${duration ?? "host default"}`);
 }

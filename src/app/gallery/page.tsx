@@ -23,7 +23,7 @@ type Props = { searchParams: Promise<{ view?: string; after?: string }> };
 
 export default async function GalleryPage({ searchParams }: Props) {
   const { view, after } = await searchParams;
-  const page = view === "examples" ? null : await galleryPage("featured", after).catch(() => null);
+  const page = view === "examples" ? null : await galleryPage(after).catch(() => null);
   const showExamples = !page || (!view && !after && !page.cards.length && !page.next);
 
   return (

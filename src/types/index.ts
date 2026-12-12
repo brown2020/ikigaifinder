@@ -205,15 +205,22 @@ export interface IkigaiSummary {
   keywords: IkigaiReport["keywords"] | null;
 }
 
-export type GalleryStatus = "none" | "pending" | "featured";
-
 export interface GalleryCard {
   uid: string;
   name: string;
   statement: string;
   image: string;
   version: string;
+}
+
+export type GalleryFilter = "published" | "candidates" | "featured" | "unpublished" | "all";
+
+export interface AdminGalleryCard extends GalleryCard {
+  owner: string;
+  email: string;
+  published: boolean;
   featured: boolean;
+  issues: string[];
 }
 
 export interface AdminUser {

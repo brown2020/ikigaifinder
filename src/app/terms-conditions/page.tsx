@@ -58,7 +58,7 @@ const sections = [
     content: (
       <>
         <p>Review the name, statement, image and map before publishing. Anyone can open, forward or copy a public page, and search engines may index it. Saving a new card replaces the card on your published page. Unpublish in My ikigai to stop public access.</p>
-        <p>Submitting a published card to the gallery is optional and allows us to review and feature it with your chosen card name and a link to your page. We may decline or remove a submission. You may withdraw it without unpublishing. Saving a replacement card requires a new submission. Fictional examples are illustrations, not testimonials or promises of results.</p>
+        <p>While your card is published, we may feature it in the community gallery with your chosen card name, statement and a link to your page. We may remove a card from the gallery without unpublishing your page. Unpublishing or replacing your card removes it from the gallery. Fictional examples are illustrations, not testimonials or promises of results.</p>
         <p>Anyone with a friend invitation can see the previewed choices and vote. Votes are informal and may not represent unique people. End the invitation separately in My ikigai. Changing your answers or unpublishing a card does not end it. We can’t retrieve copies others have saved or posted, including downloaded stories and screenshots.</p>
       </>
     ),

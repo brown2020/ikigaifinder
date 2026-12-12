@@ -11,7 +11,7 @@ Discover your *ikigai* (生き甲斐 — “a reason for being”) through an AI
 - Keep exploring with a rolling list of 40 ideas. Star up to 20 favorites to keep them as older ideas rotate out. Your choice history stays separate.
 - Optional “Which one is me?” invitation: preview three portraits, share a voting link, and compare anonymous picks in My ikigai. End the invitation there to remove the link and votes.
 - Card designer with an AI cover, cover history, and extra download sizes (square, story, wide)
-- Publish a card at `/ikigai/[id]`, share or download it, and optionally submit it to the curated `/gallery`.
+- Publish a card at `/ikigai/[id]`, share or download it. Published cards can be selected for `/gallery`.
 - Read-only user directory and gallery review at `/admin`. The admin can preview a user's current saved card even when unpublished.
 - Dashboard to resume a step and privately reflect on how it felt. Feedback adapts the next suggestion without another AI call.
 - Local 1080 × 1920 PNG previews for three futures, a purpose portrait, or friends’ vote totals. Saving a story does not publish a link.
@@ -86,7 +86,7 @@ Open [http://localhost:3000](http://localhost:3000). Deploy `firestore.rules` an
 
 Set `ADMIN_UID` on the server for each intended deployment, then redeploy. Sign in as that Firebase user and open **My ikigai → Admin**. The directory checks the session on every request. A cold load or **Refresh users** scans Auth and Firestore user roots, then reads profile and journey fields in bounded batches. Cost scales with user count. Each server instance reuses only summaries for five minutes; a failed refresh can show a labeled stale snapshot up to 15 minutes old. Detail and card preview requests always read live data. No directory backfill or custom indexes are needed.
 
-Publishing a page does not submit it for review. **Submit to gallery** adds a private `_ikigaiGallery/{uid}` entry. The admin reviews it under **For review**. Removing a featured card leaves its public link active. Unpublishing, withdrawing or saving a new card removes the entry.
+**Gallery curation** opens on all published cards, including existing ones. Filter by gallery membership, unpublished cards or all saved cards. Each load reads selected fields across saved journeys and checks featured images, then resolves owners and previews for the current page. Only an admin selection adds an approval to `_ikigaiGallery/{uid}`. Removing a featured card leaves its public link active. Unpublishing or saving a replacement clears the approval.
 
 ## Environment variables
 
