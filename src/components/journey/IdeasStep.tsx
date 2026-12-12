@@ -15,6 +15,7 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Input";
 import { useIkigaiGenerator } from "@/hooks/use-ikigai-generator";
+import type { FutureRefinement } from "@/lib/validation";
 import { selectIsSaving, useIkigaiStore } from "@/zustand";
 import { displayStatement, FUTURES_PER_RUN, isSameStatement } from "@/utils/ikigaiList";
 import { REFINE_PRESETS } from "@/constants/questions";
@@ -26,6 +27,7 @@ import ShortlistCompare from "./ShortlistCompare";
 import StatementCard from "./StatementCard";
 
 type Steer = (steer: string) => void;
+type IdeaRequest = { guidance: string; refinement?: FutureRefinement };
 
 const cardGrid = "mx-auto grid max-w-xl gap-5 lg:max-w-none lg:grid-cols-3";
 
@@ -54,47 +56,60 @@ function useIdeaList(
   const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
   const [options, setOptions] = useState<IkigaiData[]>(initialOptions);
   const [guidance, setGuidance] = useState(initialGuidance);
-  /** Length of the list before the latest batch; new statements are merged ahead of it. */
-  const [previousCount, setPreviousCount] = useState<number | null>(null);
+  const [batch, setBatch] = useState<{ previousCount: number; request: IdeaRequest } | null>(null);
   const { generate, isGenerating, error, clearError } = useIkigaiGenerator(setOptions);
   const autoStarted = useRef(false);
 
   const run = useCallback(
-    /** `remembered` is the typed guidance to keep; one-tap steers aren't saved over it. */
-    async (current: IkigaiData[], steer: string, remembered = steer) => {
-      setPreviousCount(current.length);
+    async (current: IkigaiData[], request: IdeaRequest) => {
+      setBatch({ previousCount: current.length, request });
       const list = listRef.current;
       if (current.length > 0 && list && list.getBoundingClientRect().top < 0) {
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         list.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
       }
-      const result = await generate({ answers, current, guidance: steer });
-      if (result && result.length > current.length) void trackJourney("futures_revealed");
-      if (result) void updateIkigai({ ikigaiOptions: result, ikigaiGuidance: remembered });
+      const result = await generate({ answers, current, ...request });
+      if (!result) return;
+      if (result.length > current.length) void trackJourney("futures_revealed");
+      // A card note or preset should never replace the person's saved general guidance.
+      const saved = await updateIkigai({ ikigaiOptions: result, ikigaiGuidance: guidance });
+      if (!saved) toast.error("These ideas are visible here, but we couldn’t save them to your account.");
     },
-    [generate, answers, updateIkigai, listRef]
+    [generate, answers, updateIkigai, listRef, guidance]
   );
 
   useEffect(() => {
     if (autoStarted.current || !canStart || options.length > 0) return;
     autoStarted.current = true;
-    void run([], guidance);
+    void run([], { guidance });
   }, [canStart, options.length, guidance, run]);
 
-  /** Runs a one-off steer without replacing the person's typed guidance. */
-  const steer: Steer = (text) => void run(options, text, guidance);
-  const generateMore = () => void run(options, guidance);
+  const explore = (text = guidance) => void run(options, { guidance: text });
+  const refine = (item: IkigaiData, note: string) => {
+    const { title, why, moment } = item.future ?? {};
+    // A shortlisted future may no longer be in the main list after an answer change.
+    const current = options.some((o) => isSameStatement(o, item)) ? options : [...options, item];
+    setOptions(current);
+    void run(current, {
+      guidance: "",
+      refinement: { statement: displayStatement(item.ikigai), title, why, moment, note },
+    });
+  };
+  const retry = () => {
+    if (batch) void run(options, batch.request);
+  };
 
   const keepOnly = (kept: IkigaiData[]) => {
     setOptions(kept);
-    setPreviousCount(null);
+    setBatch(null);
+    clearError();
     void updateIkigai({ ikigaiOptions: kept });
   };
 
-  const freshCount = previousCount === null ? 0 : Math.max(0, options.length - previousCount);
+  const freshCount = batch ? Math.max(0, options.length - batch.previousCount) : 0;
   return {
     options, setOptions, guidance, setGuidance, isGenerating, error, clearError,
-    steer, generateMore, keepOnly, freshCount,
+    explore, refine, retry, keepOnly, freshCount, refinement: batch?.request.refinement,
   };
 }
 
@@ -137,8 +152,7 @@ export default function IdeasStep(): React.ReactElement {
 
   const explore = (guidance?: string) => {
     setView("all");
-    if (guidance) ideas.steer(guidance);
-    else ideas.generateMore();
+    ideas.explore(guidance);
   };
   const blendShortlist = () =>
     explore(`Blend the strongest parts of these statements I shortlisted into new ones:\n${shortlist.map((o) => `- ${displayStatement(o.ikigai)}`).join("\n")}`);
@@ -173,7 +187,11 @@ export default function IdeasStep(): React.ReactElement {
       onSelect={() => setSelected(item)}
       onDeselect={() => setSelected(null)}
       onEdit={(text) => handleEdit(item, text)}
-      onMoreLikeThis={view === "shortlist" ? undefined : () => ideas.steer(`Write close variations of this statement, keeping its core idea but changing the audience, format, or scale: "${displayStatement(item.ikigai)}"`)}
+      onRefine={(note) => {
+        setView("all");
+        ideas.refine(item, note);
+      }}
+      onMoreLikeThis={view === "shortlist" ? undefined : () => explore(`Write close variations of this statement, keeping its core idea but changing the audience, format, or scale: "${displayStatement(item.ikigai)}"`)}
       busy={ideas.isGenerating}
       shortlisted={isShortlisted(item)}
       onToggleShortlist={() => toggleShortlist(item)}
@@ -185,10 +203,21 @@ export default function IdeasStep(): React.ReactElement {
       <JourneyProgress current="ideas" />
 
       <section ref={listRef} aria-labelledby="futures-heading" className="scroll-mt-24">
-        <FuturesHeader first={ideas.options[0]} waiting={ideas.isGenerating && !ideas.freshCount} onExplore={() => explore()} />
+        <FuturesHeader
+          first={ideas.options[0]}
+          waiting={ideas.isGenerating && !ideas.freshCount}
+          refinement={view === "all" && (ideas.isGenerating || ideas.freshCount > 0) ? ideas.refinement : undefined}
+          onExplore={() => explore()}
+        />
 
         <div aria-busy={ideas.isGenerating}>
-          {ideas.error && <GenerationError message={ideas.error} onRetry={() => explore()} onDismiss={ideas.clearError} />}
+          {ideas.error && (
+            <GenerationError
+              message={ideas.error}
+              onRetry={() => { setView("all"); ideas.retry(); }}
+              onDismiss={ideas.clearError}
+            />
+          )}
           {shortlist.length > 0 && (
             <ViewToggle
               view={view}
@@ -349,12 +378,18 @@ function ShortlistView({ items, renderCard }: { items: IkigaiData[]; renderCard:
   );
 }
 
-function FuturesHeader({ first, waiting, onExplore }: {
+function FuturesHeader({ first, waiting, refinement, onExplore }: {
   first?: IkigaiData;
   waiting: boolean;
+  refinement?: FutureRefinement;
   onExplore: () => void;
 }) {
   const thread = first?.future?.thread;
+  const source = refinement?.title || "your idea";
+  const label = refinement
+    ? `${waiting ? "Refining" : "Refined from"} ${source}`
+    : waiting ? "Connecting your answers" : thread ? "A thread in your answers" : "Your possible futures";
+  const pending = refinement ? "Working your note into three new futures…" : "Looking for what draws you in…";
   return (
     <header className="mx-auto max-w-3xl py-6 text-center">
       <svg viewBox="0 0 80 80" aria-hidden="true" className="thread-bloom mx-auto mb-2 size-16 overflow-visible">
@@ -362,14 +397,15 @@ function FuturesHeader({ first, waiting, onExplore }: {
           <circle key={id} cx={[40, 26, 54, 40][i]} cy={[26, 40, 40, 54][i]} r="22" fill={color} opacity=".6" className="mix-blend-multiply" />
         ))}
       </svg>
-      <Eyebrow className="flex items-center justify-center gap-3 before:h-px before:w-10 before:bg-paid after:h-px after:w-10 after:bg-paid">
-        {waiting ? "Connecting your answers" : thread ? "A thread in your answers" : "Your possible futures"}
+      <Eyebrow className="flex items-center justify-center gap-3 wrap-anywhere before:h-px before:w-10 before:bg-paid after:h-px after:w-10 after:bg-paid">
+        {label}
       </Eyebrow>
       <h1 id="futures-heading" aria-live="polite" className="mt-3 text-balance font-display text-2xl font-medium leading-tight tracking-tight wrap-anywhere sm:text-3xl">
-        {waiting ? "Looking for what draws you in…" : <span key={thread} className="block motion-safe:animate-rise">{thread || "Which direction feels like you?"}</span>}
+        {waiting ? pending : <span key={thread} className="block motion-safe:animate-rise">{thread || "Which direction feels like you?"}</span>}
       </h1>
       {!waiting && <p className="mt-4 text-balance text-muted-foreground">
-        {thread ? "Which one feels like the person you want to become?" : "Pick one to explore. You can change your mind."}
+        {refinement ? "Does one feel closer? You can refine it again or revisit the original in Earlier ideas."
+          : thread ? "Which one feels like the person you want to become?" : "Pick one to explore. You can change your mind."}
       </p>}
       {first && !first.future && !waiting && (
         <Button variant="secondary" className="mt-4" onClick={onExplore}>

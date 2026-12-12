@@ -43,13 +43,19 @@ export const questionSectionSchema = z.object({
 // API Request Schemas
 // ============================================================================
 
-/**
- * Schema for ikigai generation request
- */
+const futureRefinementSchema = z.strictObject({
+  statement: z.string().trim().min(1).max(1000),
+  title: z.string().max(60).optional(),
+  why: z.string().max(240).optional(),
+  moment: z.string().max(260).optional(),
+  note: z.string().trim().min(1).max(500),
+});
+
 export const generateIkigaiSchema = z.object({
   questions: z.array(questionSectionSchema).min(1).max(10),
   customPrompt: z.string().max(1000).optional().default(""),
   existing: z.array(z.string().max(1000)).max(60).optional().default([]),
+  refinement: futureRefinementSchema.optional(),
 });
 
 /**
@@ -167,6 +173,7 @@ export function sanitizeInput(input: string): string {
 // ============================================================================
 
 export type GenerateIkigaiInput = z.infer<typeof generateIkigaiSchema>;
+export type FutureRefinement = z.infer<typeof futureRefinementSchema>;
 export type NextStepSaveInput = z.infer<typeof nextStepSaveSchema>;
 export type GenerateImageInput = z.infer<typeof generateImageSchema>;
 export type IkigaiDataInput = z.infer<typeof ikigaiDataSchema>;

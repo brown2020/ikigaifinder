@@ -2,10 +2,10 @@
 
 import Image from "next/image";
 import { useId, useState } from "react";
-import { Check, Heart, Shuffle, Star, Undo2 } from "lucide-react";
+import { Check, Heart, Sparkles, Star, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { Textarea } from "@/components/ui/Input";
 import { Qualities } from "@/components/share/PurposePortrait";
-import { fieldClasses } from "@/components/ui/styles";
 import { displayStatement } from "@/utils/ikigaiList";
 import { landscapes } from "@/utils/portraits";
 import { cn } from "@/utils/cn";
@@ -18,6 +18,7 @@ interface StatementCardProps {
   onSelect: () => void;
   onDeselect: () => void;
   onEdit: (text: string) => boolean;
+  onRefine: (note: string) => void;
   onMoreLikeThis?: () => void;
   shortlisted: boolean;
   onToggleShortlist: () => void;
@@ -25,9 +26,9 @@ interface StatementCardProps {
 }
 
 export default function StatementCard({
-  item, index, selected, onSelect, onDeselect, onEdit, onMoreLikeThis, shortlisted, onToggleShortlist, busy,
+  item, index, selected, onSelect, onDeselect, onEdit, onRefine, onMoreLikeThis, shortlisted, onToggleShortlist, busy,
 }: StatementCardProps) {
-  const [mode, setMode] = useState<"reading" | "editing" | "passed">("reading");
+  const [mode, setMode] = useState<"reading" | "refining" | "passed">("reading");
   const id = useId();
   const { future } = item;
   const statement = displayStatement(item.ikigai);
@@ -66,19 +67,22 @@ export default function StatementCard({
         </h3>
         {passed ? (
           <div className="mt-2 flex items-center justify-between text-sm text-muted-foreground">
-            Not quite
+            Set aside
             <Button variant="ghost" size="sm" onClick={() => setMode("reading")}>
               <Undo2 className="size-4" aria-hidden="true" /> Undo
             </Button>
           </div>
-        ) : mode === "editing" ? (
-          <EditStatement
-            statement={statement}
-            onCancel={() => setMode("reading")}
-            onSave={(text) => { if (onEdit(text)) setMode("reading"); }}
-            onMoreLikeThis={onMoreLikeThis}
-            busy={busy}
-          />
+        ) : mode === "refining" ? (
+          <>
+            {future && <p className="mt-2 font-medium">{statement}</p>}
+            <RefineStatement
+              statement={statement}
+              onCancel={() => setMode("reading")}
+              onSave={(text) => { if (onEdit(text)) setMode("reading"); }}
+              onRefine={onRefine}
+              busy={busy}
+            />
+          </>
         ) : (
           <>
             {future && (
@@ -98,7 +102,7 @@ export default function StatementCard({
               selected={selected}
               busy={busy}
               onToggle={selected ? onDeselect : onSelect}
-              onEdit={() => setMode("editing")}
+              onRefine={() => setMode("refining")}
               onPass={() => setMode("passed")}
               onMoreLikeThis={onMoreLikeThis}
             />
@@ -109,11 +113,11 @@ export default function StatementCard({
   );
 }
 
-function Reactions({ selected, busy, onToggle, onEdit, onPass, onMoreLikeThis }: {
+function Reactions({ selected, busy, onToggle, onRefine, onPass, onMoreLikeThis }: {
   selected: boolean;
   busy: boolean;
   onToggle: () => void;
-  onEdit: () => void;
+  onRefine: () => void;
   onPass: () => void;
   onMoreLikeThis?: () => void;
 }) {
@@ -125,13 +129,13 @@ function Reactions({ selected, busy, onToggle, onEdit, onPass, onMoreLikeThis }:
         This feels like me
       </Button>
       <div className="mt-1 flex flex-wrap justify-center">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onEdit}>
-          {selected ? "Edit wording" : "Almost"}
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onRefine} className="h-11 px-2 text-primary">
+          <Sparkles className="size-4" aria-hidden="true" /> Refine this
         </Button>
         {selected ? onMoreLikeThis && (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={onMoreLikeThis}>More like this</Button>
+          <Button size="sm" variant="ghost" className="h-11 px-2" disabled={busy} onClick={onMoreLikeThis}>More like this</Button>
         ) : (
-          <Button size="sm" variant="ghost" onClick={onPass}>Not quite</Button>
+          <Button size="sm" variant="ghost" className="h-11 px-2 text-muted-foreground" onClick={onPass}>Not for me</Button>
         )}
       </div>
     </div>
@@ -142,37 +146,43 @@ function focusDraft(field: HTMLTextAreaElement | null) {
   field?.focus();
 }
 
-function EditStatement({ statement, onSave, onCancel, onMoreLikeThis, busy }: {
+function RefineStatement({ statement, onSave, onCancel, onRefine, busy }: {
   statement: string;
   onSave: (text: string) => void;
   onCancel: () => void;
-  onMoreLikeThis?: () => void;
+  onRefine: (note: string) => void;
   busy: boolean;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState("");
   const [draft, setDraft] = useState(statement);
-  const id = useId();
   return (
-    <div className="mt-4">
-      <label htmlFor={id} className="text-sm font-medium">What would make this feel more like you?</label>
-      <textarea
-        id={id}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        maxLength={400}
+    <div className="mt-4 border-t border-border pt-4">
+      <Textarea
+        key={editing ? "wording" : "note"}
+        label={editing ? "Your wording" : "What feels right, and what would you change?"}
+        placeholder={editing ? undefined : "I love mentoring, but I’d rather work with young founders than corporate teams."}
+        value={editing ? draft : note}
+        onChange={(e) => (editing ? setDraft : setNote)(e.target.value)}
+        maxLength={editing ? 400 : 500}
         ref={focusDraft}
-        className={cn(fieldClasses, "mt-2 min-h-28 py-3 [field-sizing:content]")}
+        className="min-h-28 px-3 text-base"
+        disabled={busy}
       />
-      <div className="mt-3 flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
-        <Button size="sm" disabled={busy || draft.trim().length < 10} onClick={() => onSave(draft.trim())}>
-          Use this wording
+      <Button
+        fullWidth
+        className="mt-3 h-auto min-h-11 whitespace-normal px-3 py-2 text-sm"
+        disabled={busy || (editing ? draft.trim().length < 10 : !note.trim())}
+        onClick={() => editing ? onSave(draft.trim()) : onRefine(note.trim())}
+      >
+        {editing ? "Use this wording" : "Show me three refined futures"}
+      </Button>
+      <div className="mt-1 flex flex-wrap items-center justify-between">
+        <Button variant="ghost" size="sm" className="h-11 px-2 text-primary" onClick={() => setEditing(!editing)}>
+          {editing ? "Back to my note" : "Edit it myself"}
         </Button>
+        <Button variant="ghost" size="sm" className="h-11 px-2" onClick={onCancel}>Cancel</Button>
       </div>
-      {onMoreLikeThis && (
-        <Button fullWidth variant="ghost" className="mt-3" onClick={onMoreLikeThis} disabled={busy}>
-          <Shuffle className="size-4" aria-hidden="true" /> More like the original
-        </Button>
-      )}
     </div>
   );
 }

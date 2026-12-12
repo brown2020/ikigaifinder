@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readStreamableValue } from "@ai-sdk/rsc";
 import { generateIkigai } from "@/lib/generateIkigai";
+import type { FutureRefinement } from "@/lib/validation";
 import { mergeIkigaiLists, recentStatements } from "@/utils/ikigaiList";
 import { toQuestionSections } from "@/utils/promptUtils";
 import type { IkigaiData, QuestionStep } from "@/types";
@@ -11,6 +12,7 @@ interface GenerateArgs {
   answers: QuestionStep[];
   current: IkigaiData[];
   guidance?: string;
+  refinement?: FutureRefinement;
 }
 
 interface UseIkigaiGeneratorReturn {
@@ -37,7 +39,7 @@ export function useIkigaiGenerator(
     runRef.current += 1;
   }, []);
 
-  const generate = useCallback(async ({ answers, current, guidance = "" }: GenerateArgs) => {
+  const generate = useCallback(async ({ answers, current, guidance = "", refinement }: GenerateArgs) => {
     const run = ++runRef.current;
     setIsGenerating(true);
     setError(null);
@@ -47,13 +49,18 @@ export function useIkigaiGenerator(
       const stream = await generateIkigai(
         toQuestionSections(answers),
         guidance,
-        recentStatements(current)
+        recentStatements(current),
+        refinement
       );
       for await (const batch of readStreamableValue(stream)) {
         if (run !== runRef.current) return null;
         if (!batch?.length) continue;
         latest = mergeIkigaiLists(current, batch);
         onUpdateRef.current(latest);
+      }
+      if (refinement && latest.length === current.length) {
+        setError("Those versions matched ideas you already have. Try again or refine with a different note.");
+        return null;
       }
       return latest;
     } catch (err) {

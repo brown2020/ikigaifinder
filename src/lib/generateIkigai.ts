@@ -8,7 +8,7 @@ import { z } from "zod";
 import { IKIGAI_SYSTEM_PROMPT } from "@/constants/systemPrompt";
 import { requireAuth } from "@/lib/auth/session-server";
 import { rateLimitAI } from "./rateLimit";
-import { generateIkigaiSchema, sanitizeInput } from "./validation";
+import { generateIkigaiSchema, sanitizeInput, type FutureRefinement } from "./validation";
 import { FUTURES_PER_RUN } from "@/utils/ikigaiList";
 import type { IkigaiData } from "@/types";
 import type { QuestionSection } from "@/utils/promptUtils";
@@ -40,6 +40,21 @@ function toIkigaiData(s: z.infer<typeof statementSchema>, thread: string): Ikiga
   };
 }
 
+function refinementPrompt(source: FutureRefinement) {
+  const original = {
+    statement: sanitizeInput(source.statement),
+    title: source.title && sanitizeInput(source.title),
+    why: source.why && sanitizeInput(source.why),
+    moment: source.moment && sanitizeInput(source.moment),
+  };
+  return [
+    `Future they want to refine: ${JSON.stringify(original)}`,
+    `Their note (highest priority guidance): ${JSON.stringify(sanitizeInput(source.note))}`,
+    "Stay close to this future in every variation. Keep what feels right, change what feels off, and leave out what they rejected.",
+    "Show distinct ways to live that direction, not unrelated alternatives. Do not quote the note.",
+  ].join("\n");
+}
+
 /**
  * Streams ikigai statements for the signed-in user's answers. The streamable
  * value is the cumulative list of completed statements, so the client can
@@ -48,11 +63,13 @@ function toIkigaiData(s: z.infer<typeof statementSchema>, thread: string): Ikiga
  * @param questions  Answers grouped by questionnaire section.
  * @param guidance   Optional free-text steer from the user.
  * @param existing   Statements already shown, so new ones don't repeat them.
+ * @param refinement One future and the person's note for this request only.
  */
 export async function generateIkigai(
   questions: QuestionSection[],
   guidance = "",
-  existing: string[] = []
+  existing: string[] = [],
+  refinement?: FutureRefinement
 ) {
   let uid: string;
   try {
@@ -68,7 +85,7 @@ export async function generateIkigai(
     );
   }
 
-  const parsed = generateIkigaiSchema.safeParse({ questions, customPrompt: guidance, existing });
+  const parsed = generateIkigaiSchema.safeParse({ questions, customPrompt: guidance, existing, refinement });
   if (!parsed.success) {
     throw new Error("Your answers couldn't be read. Please review them and try again.");
   }
@@ -82,12 +99,15 @@ export async function generateIkigai(
   }));
   const cleanGuidance = sanitizeInput(parsed.data.customPrompt);
   const avoid = parsed.data.existing.map(sanitizeInput);
+  const source = parsed.data.refinement;
+  const avoidInstruction = source
+    ? "Avoid repeating these exact statements, not their themes:"
+    : "They have already seen these statements. Do not repeat them; take fresh angles still grounded in their answers:";
 
   const prompt = [
     `Questionnaire answers:\n${JSON.stringify(sections, null, 2)}`,
-    cleanGuidance && `Guidance from the person (highest priority, follow it closely): ${cleanGuidance}`,
-    avoid.length > 0 &&
-      `They have already seen these statements. Do not repeat them; take fresh angles still grounded in their answers:\n${avoid.map((s) => `- ${s}`).join("\n")}`,
+    source ? refinementPrompt(source) : cleanGuidance && `Guidance from the person (highest priority, follow it closely): ${cleanGuidance}`,
+    avoid.length > 0 && `${avoidInstruction}\n${avoid.map((s) => `- ${s}`).join("\n")}`,
     `Write exactly ${FUTURES_PER_RUN} distinct possible futures. Begin the first with the thread connecting their answers.`,
   ]
     .filter(Boolean)
@@ -119,7 +139,8 @@ export async function generateIkigai(
       }
       stream.done();
     } catch (error) {
-      console.error("Ikigai generation failed:", error);
+      // Provider errors may include the submitted note and questionnaire.
+      console.error("Ikigai generation failed:", error instanceof Error ? error.name : "Unknown error");
       stream.error(new Error("We couldn't generate ideas just now. Please try again."));
     }
   })();

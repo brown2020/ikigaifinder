@@ -136,6 +136,39 @@ describe("generateIkigai server action", () => {
     expect(result.updates.flat().every((item) => item.future?.thread === future.thread)).toBe(true);
   });
 
+  it("refines one specific future with a one-off note and streams three alternatives in one call", async () => {
+    requireAuth.mockResolvedValue({ uid: "refine-user" });
+    const source = {
+      statement: "My ikigai is to mentor corporate teams.",
+      title: "The Team Mentor",
+      why: "You enjoy teaching.",
+      moment: "You help a team plan its first project.",
+      note: "Keep mentoring, but focus on <young founders> instead.",
+    };
+    const variations = ["coach", "advise", "teach"].map((verb) => ({
+      ...element, statement: `My ikigai is to ${verb} first-time founders.`,
+    }));
+    streamText.mockReturnValue(elementStreamOf(...variations));
+    const result = await generateIkigai(questions, "old guidance", [source.statement], source) as unknown as StreamResult;
+    expect(streamText).toHaveBeenCalledOnce();
+    const { prompt } = streamText.mock.calls[0][0];
+    expect(prompt).toContain(source.title);
+    expect(prompt).toContain(source.statement);
+    expect(prompt).toContain(source.moment);
+    expect(prompt).toContain("Keep mentoring, but focus on young founders instead.");
+    expect(prompt).not.toMatch(/old guidance|<young founders>/);
+    expect(prompt).toContain("exactly 3");
+    expect(result.updates.map((batch) => batch.length)).toEqual([1, 2, 3]);
+    expect(JSON.stringify(result)).not.toContain("Keep mentoring");
+  });
+
+  it.each(["   ", "a".repeat(501)])("rejects an empty or oversized refinement before generation", async (note) => {
+    requireAuth.mockResolvedValue({ uid: "invalid-note" });
+    const source = { statement: element.statement, note };
+    await expect(generateIkigai(questions, "", [], source)).rejects.toThrow(/couldn't be read/i);
+    expect(streamText).not.toHaveBeenCalled();
+  });
+
   it("tells the reader when the model returns no statements", async () => {
     requireAuth.mockResolvedValue({ uid: "empty-user" });
     streamText.mockReturnValue(elementStreamOf());
