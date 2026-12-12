@@ -4,8 +4,10 @@ import Image from "next/image";
 import { useId, useState } from "react";
 import { Check, Heart, Shuffle, Star, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { Qualities } from "@/components/share/PurposePortrait";
 import { fieldClasses } from "@/components/ui/styles";
 import { displayStatement } from "@/utils/ikigaiList";
+import { landscapes } from "@/utils/portraits";
 import { cn } from "@/utils/cn";
 import type { IkigaiData } from "@/types";
 
@@ -21,8 +23,6 @@ interface StatementCardProps {
   onToggleShortlist: () => void;
   busy: boolean;
 }
-
-const landscapes = ["valley", "coast", "peaks"];
 
 export default function StatementCard({
   item, index, selected, onSelect, onDeselect, onEdit, onMoreLikeThis, shortlisted, onToggleShortlist, busy,
@@ -83,6 +83,7 @@ export default function StatementCard({
           <>
             {future && (
               <>
+                <Qualities words={future.qualities} index={index} />
                 <p className="mt-2 font-medium">{statement}</p>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{future.why}</p>
                 <details className="mt-3 text-sm">

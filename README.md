@@ -8,6 +8,7 @@ Discover your *ikigai* (生き甲斐 — “a reason for being”) through an AI
 
 - Guided questionnaire (`/ikigai-finder`) and a four-question quick start (`/ikigai-finder/quick`). Guests can answer before signing up; answers move into the account on first sign-in.
 - A shared thread across your answers and three streamed futures with editable statements, everyday moments and a follow-up insights report
+- Optional “Which one is me?” invitation: preview three portraits, share a voting link, and compare anonymous picks in My ikigai. End the invitation there to remove the link and votes.
 - Card designer with an AI cover, cover history, and extra download sizes (square, story, wide)
 - Public share page (`/ikigai/[id]`), social share, and image download. Images are served from this site only to the owner or while the card is public
 - Dashboard to resume, check in, and run a short experiment from the report

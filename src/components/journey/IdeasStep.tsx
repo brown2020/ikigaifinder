@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, ArrowRight, Blend, Eraser, Sparkles } from "lucide-react";
 import toast from "react-hot-toast";
+import AskFriends from "@/components/share/AskFriends";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Eyebrow } from "@/components/ui/Eyebrow";
@@ -194,7 +195,7 @@ export default function IdeasStep(): React.ReactElement {
           {view === "shortlist" ? (
             <ShortlistView items={shortlist} renderCard={card} />
           ) : (
-            <FuturesGrid ideas={ideas} renderCard={card} />
+            <FuturesGrid ideas={ideas} selected={selected} renderCard={card} />
           )}
         </div>
         <p className="sr-only" aria-live="polite">
@@ -368,18 +369,25 @@ function FuturesHeader({ first, waiting, onExplore }: {
   );
 }
 
-function FuturesGrid({ ideas, renderCard }: {
+function FuturesGrid({ ideas, selected, renderCard }: {
   ideas: ReturnType<typeof useIdeaList>;
+  selected: IkigaiData | null;
   renderCard: (item: IkigaiData, index: number) => React.ReactNode;
 }) {
   const { options, isGenerating, freshCount, error } = ideas;
   if (!options.length && !isGenerating) return error ? null : <EmptyIdeas />;
   const count = isGenerating ? freshCount : freshCount || FUTURES_PER_RUN;
+  const current = options.slice(0, count);
   const earlier = options.slice(count);
   return (
     <>
+      {!isGenerating && (
+        <div className="mb-6 flex justify-center empty:hidden">
+          <AskFriends ideas={current} selected={selected} />
+        </div>
+      )}
       <ul className={cardGrid}>
-        {options.slice(0, count).map(renderCard)}
+        {current.map(renderCard)}
         {isGenerating && ["first", "second", "third"].slice(count).map((slot) => <StatementSkeleton key={slot} />)}
       </ul>
       {count > 0 && earlier.length > 0 && (

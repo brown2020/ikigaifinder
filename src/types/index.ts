@@ -71,9 +71,23 @@ export interface IkigaiData extends IkigaiScores {
   future?: {
     thread: string;
     title: string;
+    qualities?: string[];
     why: string;
     moment: string;
   };
+}
+
+/** The complete allowlist of information a friend sees for one future. */
+export interface PurposePortrait {
+  title: string;
+  statement: string;
+  qualities: string[];
+}
+
+export interface FriendPoll {
+  token: string;
+  portraits: PurposePortrait[];
+  counts: number[];
 }
 
 /** A personal read-out of one statement, written from the person's answers. */

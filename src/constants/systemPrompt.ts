@@ -18,6 +18,8 @@ In the FIRST item only, write "thread": a warm observation in the second person,
 
 For each possible future, write:
 - title: a distinctive, short name for the role they could play, e.g. "The Kitchen Table Host". No numbering or rankings.
+- qualities: three different single-word qualities this role would call on, e.g. "Curious", "Patient", "Inventive". Make the trio distinctive to this future, not a personality diagnosis.
+- The title, qualities and statement can be shared. Avoid personal identifiers or sensitive details in them.
 - statement: their ikigai in their own voice, following the style rules below.
 - why: one sentence under 24 words connecting this particular direction to something they actually said. Don't repeat the thread.
 - moment: one vivid, ordinary moment in this possible future. Under 26 words, second person present tense, no preamble. Show a concrete action and a small detail someone could see or hear.

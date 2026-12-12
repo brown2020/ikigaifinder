@@ -1,4 +1,23 @@
 import { z } from "zod";
+import { normalizeStatement } from "@/utils/ikigaiList";
+
+export const portraitsSchema = z.array(z.strictObject({
+  title: z.string().trim().min(1).max(60),
+  statement: z.string().trim().min(10).max(400),
+  qualities: z.array(z.string().trim().min(1).max(24)).max(3),
+})).length(3).refine((items) => new Set(items.map((item) => normalizeStatement(item.statement))).size === 3);
+
+export const pollCommandSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("read") }),
+  z.object({ action: z.literal("create"), portraits: portraitsSchema }),
+  z.object({ action: z.literal("end"), token: z.uuidv4() }),
+]);
+
+export const friendVoteSchema = z.strictObject({
+  token: z.uuidv4(),
+  voter: z.uuidv4(),
+  choice: z.number().int().min(0).max(2),
+});
 
 // ============================================================================
 // Base Schemas

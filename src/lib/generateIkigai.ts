@@ -17,6 +17,7 @@ const score = z.number().int().min(0).max(100);
 const statementSchema = z.object({
   thread: z.string().trim().min(1).max(360).nullable(),
   title: z.string().trim().min(1).max(60),
+  qualities: z.array(z.string().trim().min(1).max(24)).length(3),
   statement: z.string().trim().min(10).max(400).describe('One plain sentence of 10 to 22 words starting with "My ikigai is to"'),
   why: z.string().trim().min(1).max(240),
   moment: z.string().trim().min(1).max(260),
@@ -30,7 +31,7 @@ const statementSchema = z.object({
 function toIkigaiData(s: z.infer<typeof statementSchema>, thread: string): IkigaiData {
   return {
     ikigai: s.statement.trim().replace(/^my ikigai is to\s*/i, "My ikigai is to "),
-    future: { thread, title: s.title, why: s.why, moment: s.moment },
+    future: { thread, title: s.title, qualities: s.qualities, why: s.why, moment: s.moment },
     Passion: s.passion,
     Mission: s.mission,
     Vocation: s.vocation,

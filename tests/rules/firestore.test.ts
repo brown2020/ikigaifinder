@@ -57,6 +57,14 @@ describe("firestore.rules", () => {
     await assertFails(getDoc(doc(alice(), "ikigaiUsersExtra/alice")));
   });
 
+  it("keeps voting links, markers and results server-only, including for the owner", async () => {
+    for (const db of [visitor(), alice(), mallory()]) {
+      const poll = doc(db, "_friendPolls/alice");
+      await assertFails(getDoc(poll));
+      await assertFails(setDoc(poll, { counts: [1, 2, 3] }));
+    }
+  });
+
   it("rejects oversized fields, a non-boolean share flag, and client access to quotas", async () => {
     await assertFails(setDoc(doc(alice(), "ikigaiUsers/alice/ikigai/main"), { blob: "x".repeat(930_000) }));
     await assertFails(setDoc(doc(alice(), "ikigaiUsers/alice/ikigai/main"), { ikigaiGuidance: "x".repeat(3000) }, { merge: true }));

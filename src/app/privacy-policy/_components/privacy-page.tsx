@@ -15,7 +15,7 @@ export default function PrivacyPage(): React.ReactElement {
           and governs data collection and usage.
         </p>
         <p className="mt-4 text-sm text-muted-foreground">
-          Last updated: November 1, 2022
+          Last updated: December 12, 2026
         </p>
       </header>
 
@@ -78,6 +78,13 @@ const privacyPolicyContent: PrivacyPolicySection[] = [
     title: "Use of your Personal Information",
     paragraphs: [
       "Ikigaifinder.ai uses your personal information to operate and deliver the services you have requested. Additionally, we may inform you about other products or services available from Ikigaifinder.ai and its affiliates.",
+    ],
+  },
+  {
+    title: "Friend invitations",
+    paragraphs: [
+      "If you create a voting link, anyone with it can see the three titles, qualities and statements in your preview. Review them for personal details before sharing. The invitation does not include your questionnaire, private insights or choice. Changing your answers or your card’s visibility does not change the invitation.",
+      "Voting does not require an account. We store a random code in the voter’s browser for that invitation and keep a hashed marker separate from the vote totals to limit repeat votes. We do not attach a name or account to a vote. The person who created the link sees only aggregate counts. Ending the invitation in My ikigai or deleting the owner’s account removes the invitation, counts and server-side markers.",
     ],
   },
   {

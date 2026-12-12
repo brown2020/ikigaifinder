@@ -19,7 +19,8 @@ export function AnalyticsPageViews(): null {
   const search = useSearchParams().toString();
 
   useEffect(() => {
-    if (!hasConsent || !pathname) return;
+    // An invitation URL grants access to the three shared portraits.
+    if (!hasConsent || !pathname || pathname.startsWith("/pick/")) return;
     let cancelled = false;
     void startAnalytics().then((analytics) => {
       if (cancelled || !analytics) return;

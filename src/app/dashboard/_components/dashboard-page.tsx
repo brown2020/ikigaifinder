@@ -9,13 +9,14 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import IkigaiDiagram from "@/components/ikigai/IkigaiDiagram";
 import ScoreBars from "@/components/ikigai/ScoreBars";
 import SharePanel from "@/components/share/SharePanel";
+import AskFriends from "@/components/share/AskFriends";
 import CardFormatDownloads from "@/components/share/CardFormatDownloads";
 import CheckInCard from "@/components/journey/CheckInCard";
 import ExperimentCard from "@/components/journey/ExperimentCard";
 import { CIRCLE_BY_STEP, type CircleId } from "@/constants/ikigai";
 import { useIkigaiStore, useProfileStore, selectFormattedName } from "@/zustand";
 import { usablePersonName } from "@/utils/personName";
-import { displayStatement, normalizeStatement } from "@/utils/ikigaiList";
+import { displayStatement, FUTURES_PER_RUN, normalizeStatement } from "@/utils/ikigaiList";
 import { canGenerate, hasCurrentReport, isSectionComplete, isSectionStarted, resumeHref } from "@/utils/journey";
 import type { Ikigai, IkigaiSummary } from "@/types";
 
@@ -77,6 +78,7 @@ function CardDashboard({ userId, initial, coverImage, ikigai, ready }: Dashboard
             </div>
           )}
           <CardActions />
+          {ready && <Friends ikigai={ikigai} />}
           {selected && <OngoingCards ikigai={ikigai} />}
         </div>
       </div>
@@ -92,6 +94,14 @@ function StaleCardNotice({ selected, cardStatement }: { selected: string; cardSt
       <ButtonLink href="/generate-ikigai/card" size="sm">
         <Palette className="size-4" aria-hidden="true" /> Update card
       </ButtonLink>
+    </div>
+  );
+}
+
+function Friends({ ikigai }: { ikigai: Ikigai }) {
+  return (
+    <div className="mt-4">
+      <AskFriends ideas={ikigai.ikigaiOptions.slice(0, FUTURES_PER_RUN)} selected={ikigai.ikigaiSelected} dashboard />
     </div>
   );
 }
@@ -174,6 +184,7 @@ function JourneyStage({ ikigai }: { ikigai: Ikigai }) {
           <ButtonLink href={resumeHref(ikigai)} size="lg" className="mt-8">
             {stage.cta} <ArrowRight className="size-4" aria-hidden="true" />
           </ButtonLink>
+          <Friends ikigai={ikigai} />
         </div>
         <IkigaiDiagram className="mx-auto max-w-[260px]" active={active} centerActive={Boolean(ikigai.ikigaiSelected)} showLabels />
       </Card>

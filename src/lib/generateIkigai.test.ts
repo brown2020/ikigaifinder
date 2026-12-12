@@ -55,6 +55,7 @@ const questions = [{ id: "passion", questions: [{ question: "What do you love?",
 const future = {
   thread: "You might enjoy seeing someone use what you taught them.",
   title: "The Workshop Teacher",
+  qualities: ["Practical", "Patient", "Creative"],
   why: "A workshop gives you the hands-on teaching time you love.",
   moment: "You pass the tools to a student as they finish their first chair.",
 };

@@ -6,6 +6,7 @@ import type { Firestore } from "firebase-admin/firestore";
 export const userDocumentPaths = (uid: string) => [
   `ikigaiUsers/${uid}`,
   `ikigaiProfiles/${uid}`,
+  `_friendPolls/${uid}`,
   `_rateLimits/ai:${uid}`,
   `_rateLimits/img:${uid}`,
 ];

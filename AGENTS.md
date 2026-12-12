@@ -93,6 +93,7 @@ env.sample                    # Required environment variables (copy to .env.loc
 - Selection of a preferred statement, persisted per user in Firestore.
 - AI cover-image generation (OpenAI) stored in Firebase Storage, with a cover history.
 - Public sharing toggle + public `/ikigai/[id]` page + social share buttons + downloadable card (`html2canvas`), with dynamic OG metadata when public.
+- Separate opt-in friend poll: `manageFriendPoll` verifies the owner; `/pick/[token]` reads only frozen portrait titles, qualities and statements. `POST /api/friend-vote` accepts anonymous votes. `_friendPolls/{uid}` is Admin-only under default-deny rules and included in account deletion. Keep invitation URLs out of analytics.
 - Dashboard and editable profile.
 - Security headers (`next.config.mjs`) and a per-request nonce CSP (`src/proxy.ts`), input sanitization, Firestore rate limiting, cookie-consent banner. Firebase Analytics starts after that consent and logs `page_view` on client route changes. The CSP allows the Tag Manager and Google Analytics hosts that `gtag.js` needs, and does not allow Ads or doubleclick.
 
