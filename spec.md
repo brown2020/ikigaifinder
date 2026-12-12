@@ -42,7 +42,7 @@ Help a person move from "I don't know what my purpose is" to **a small set of co
 
 ### What the app currently does
 
-The quick path is reflection → personal purpose map → sign in for AI ideas → select a statement → insights → optional illustrated card and sharing. Route protection, security headers, input validation/sanitization, and rate limiting are implemented.
+The quick path is **Discover → Imagine → Choose → Live it**. Visitors start the four questions directly on `/` or `/ikigai-finder/quick`, tapping editable suggestions, typing or dictating. Sign-in comes after the map, before AI generation. Card design and sharing are optional.
 
 ### Current feature inventory
 
@@ -50,7 +50,11 @@ The quick path is reflection → personal purpose map → sign in for AI ideas �
 - **Questionnaire:** four parts (one per circle) driven by `src/constants/questions.ts`, deep-linkable via `?step=1-4`, saved on every step.
 - **Quick reflection:** `/ikigai-finder/quick` shows one prompt at a time. A watercolor map fills with excerpts from the person's own words. After four answers, they can explore Passion, Mission, Vocation, and Profession as pairs of answers with imagination prompts, or edit any answer. This map works without an account or AI call and is separate from the report's generated keywords. Returning visitors resume at the first unfinished prompt or the completed map.
 - **Ikigai generation:** server action `src/lib/generateIkigai.ts` (`TEXT_MODEL` in `src/constants/ai.ts`, low reasoning effort) using structured output (Zod schema, `Output.array`), streamed per completed statement via `@ai-sdk/rsc`, with validation, sanitization, rate limiting, and an "avoid these" list so "Generate more" returns new angles. Users can steer with guidance and edit the chosen statement's wording.
-- **Possible futures:** each new option carries `future` metadata (shared thread, role title, three qualities, why it might fit and a moment to picture). “This feels like me” selects, “Almost” opens the wording editor with optional variations, and “Not quite” sets the card aside temporarily with Undo. Selection is saved on continuing to Insights. Scores are tucked into the optional shortlist comparison and remain on Insights and the dashboard. Older saved options work without regeneration. The public card summary does not include the new metadata.
+- **Possible futures:** each new option carries `future` metadata (shared thread, role title, three qualities, why it might fit and a moment to picture). “This feels like me” selects, “Almost” opens the wording editor with optional variations, and “Not quite” sets the card aside temporarily with Undo. Selection is saved on continuing to My purpose. Older saved options work without regeneration. The public card summary does not include the new metadata.
+- **My purpose:** `/generate-ikigai/report` pairs the chosen illustration, title, qualities and statement with the strengths insight from the saved report and one editable action. Scores are available via shortlist comparison or “Explore deeper” alongside the full report. The dashboard leads with the next step even without a custom card.
+- **Private next step:** “I’ll try this” saves a commitment. Energized, Curious, Neutral or Drained feedback selects a follow-up locally. The current statement’s `ikigaiExperiment.attempts` holds up to 20 attempts including one pending step (`feeling: null`). Older checklist data remains usable.
+- **Story images:** the browser previews and exports a 1080 × 1920 PNG of three futures, one purpose portrait or the frozen invitation with vote totals. These include titles, qualities and statements, not report details, feedback or invitation links. They do not change card visibility.
+- **Measurement:** after consent, Firebase receives allowlisted page labels and milestone events for starting a reflection, completing the map, requesting and seeing results, choosing a purpose, trying and reflecting on a step, sharing a story and creating/sharing an invitation. A `/ikigai-finder/quick?via=friend` landing records `friend_started` once per tab when session storage is available. `journey_source` is `friend` or `other`. No custom event carries answer text, account ID, feedback values or tokens.
 - **Which one is me?** From Ideas or My ikigai, preview three portraits before creating one revocable `/pick/[token]` invitation per account. It freezes the titles, qualities (when available) and statements independently of card sharing. Friends vote without signing in, then can start the quick reflection. Only the owner sees totals and how they compare to a matching choice. Ending the invitation deletes it and its results. The invitation page is noindex and excluded from analytics page views.
 - **Voting limits:** `POST /api/friend-vote` updates server-only `_friendPolls/{uid}` transactionally. A random per-invitation browser marker is hashed separately from aggregate counts. This discourages repeat votes, not a guarantee of unique people across devices or cleared storage. Each invitation accepts up to 100 votes.
 - **Selection & persistence:** chosen statement, answers, and guidance saved under `ikigaiUsers/{uid}/ikigai/main` (`src/services/ikigaiService.ts`).
@@ -165,7 +169,7 @@ Product-oriented, ordered by impact and dependency. Each item is sized for one c
 
 ### M10 — Quick start — DONE
 - **User value:** a first set of ideas in about two minutes instead of ten; the full reflection becomes an optional way to sharpen them.
-- **Implemented:** `/ikigai-finder/quick` asks one question per circle (`QUICK_QUESTION_IDS`). Ideas unlock once every circle has at least one answer (`canGenerate`); the ideas step invites quick-path users to go deeper. Blank questions are no longer sent to the model. The home page CTA leads to the quick start.
+- **Implemented:** `/` and `/ikigai-finder/quick` ask one question per circle (`QUICK_QUESTION_IDS`). Ideas unlock once every circle has at least one answer (`canGenerate`); the ideas step invites quick-path users to go deeper. Blank questions are no longer sent to the model.
 
 ### M11 — Personal insights report — DONE
 - **User value:** choosing a statement now pays off with a short report: why it fits (each circle tied to the person's own words), their growth edge, three first steps for this week, and paths to explore.
@@ -187,9 +191,9 @@ Product-oriented, ordered by impact and dependency. Each item is sized for one c
 - **User value:** a reason to come back. The dashboard invites a check-in every three months and shows how the person's statement has changed over time.
 - **Implemented:** choosing a different statement records `ikigaiSelectedAt` and moves the previous one into `ikigaiHistory` (ISO dates, last 20). `CheckInCard` on the dashboard shows when the statement was chosen, highlights a check-in once 90 days pass, offers a downloadable `.ics` reminder (`src/utils/calendar.ts`, no server-side reminders), and lists past statements.
 
-### M16 — 7-day experiment — DONE
-- **User value:** turns insight into action. The report's three first steps become a week-long checklist the person ticks off from the dashboard.
-- **Implemented:** `ExperimentCard` (insights page and dashboard) starts an `ikigaiExperiment` from the current report's first steps, keyed to the selected statement, and shows day N of 7 with progress and toggles.
+### M16 — Personal experiment — DONE
+- **User value:** try one manageable step, then use how it felt to decide what to do next.
+- **Implemented:** `ExperimentCard` on My purpose and the dashboard uses the current report’s first steps and saves private feedback keyed to the statement. This replaces the original seven-day checklist.
 
 ### M17 — Sharing that converts, in more sizes — DONE
 - **User value:** a shared card now leads visitors straight into the two-minute, no-sign-up start, and owners can post to Stories and LinkedIn without cropping.

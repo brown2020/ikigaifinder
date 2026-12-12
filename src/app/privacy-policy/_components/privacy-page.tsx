@@ -81,6 +81,14 @@ const privacyPolicyContent: PrivacyPolicySection[] = [
     ],
   },
   {
+    title: "Your reflections and stories",
+    paragraphs: [
+      "Before sign-in, your answers are saved on this device. Your account can store your answers, purpose, next steps and how those steps felt. Your next steps and feedback are private. We use that feedback to suggest a follow-up without sending it to the AI.",
+      "Story images are created in your browser. Review the preview before sharing: it includes the statements shown and, for a friends’ story, aggregate votes. Ending an invitation cannot remove copies you have downloaded or shared.",
+      "With cookie consent, we use Firebase Analytics to count page visits and actions such as completing a map or choosing a purpose. We remember in this tab whether you started from a friend’s invitation. These events do not include your answers, voice, feedback, account ID or voting link.",
+    ],
+  },
+  {
     title: "Friend invitations",
     paragraphs: [
       "If you create a voting link, anyone with it can see the three titles, qualities and statements in your preview. Review them for personal details before sharing. The invitation does not include your questionnaire, private insights or choice. Changing your answers or your card’s visibility does not change the invitation.",

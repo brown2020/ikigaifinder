@@ -6,12 +6,13 @@ Discover your *ikigai* (生き甲斐 — “a reason for being”) through an AI
 
 ## Features
 
-- Guided questionnaire (`/ikigai-finder`) and a four-question quick start (`/ikigai-finder/quick`). Guests can answer before signing up; answers move into the account on first sign-in.
-- A shared thread across your answers and three streamed futures with editable statements, everyday moments and a follow-up insights report
+- Start on `/` or `/ikigai-finder/quick`: tap suggestions, type or dictate four answers to build a live purpose map. The full reflection remains at `/ikigai-finder`. Guests can answer before signing up.
+- A shared thread across your answers and three streamed futures with editable statements. Choose one to see a purpose portrait, your strengths, and a small step to try. Explore deeper for the detailed report.
 - Optional “Which one is me?” invitation: preview three portraits, share a voting link, and compare anonymous picks in My ikigai. End the invitation there to remove the link and votes.
 - Card designer with an AI cover, cover history, and extra download sizes (square, story, wide)
 - Public share page (`/ikigai/[id]`), social share, and image download. Images are served from this site only to the owner or while the card is public
-- Dashboard to resume, check in, and run a short experiment from the report
+- Dashboard to resume a step and privately reflect on how it felt. Feedback adapts the next suggestion without another AI call.
+- Local 1080 × 1920 PNG previews for three futures, a purpose portrait, or friends’ vote totals. Saving a story does not publish a link.
 - Profile: photo, name, and contact email. Sign-out clears the session
 - Account deletion from the profile page
 - Firebase auth — Google (hidden inside the React Native app), email/password, and passwordless email link
