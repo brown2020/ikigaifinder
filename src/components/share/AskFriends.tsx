@@ -4,6 +4,7 @@ import { useId, useRef, useState, useTransition } from "react";
 import { Check, RefreshCw, Share2, Users, X } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
+import { trackJourney } from "@/firebase/analytics";
 import { manageFriendPoll } from "@/lib/friendPoll";
 import { displayStatement } from "@/utils/ikigaiList";
 import { purposePortraits } from "@/utils/portraits";
@@ -44,7 +45,9 @@ function PollDialog({ uid, portraits, choice, children }: {
     setError(false);
     startTransition(async () => {
       try {
-        setPoll(await manageFriendPoll(uid, command));
+        const updated = await manageFriendPoll(uid, command);
+        setPoll(updated);
+        if (command.action === "create" && updated) void trackJourney("friend_invite_created");
       } catch {
         setError(true);
       }
@@ -196,6 +199,7 @@ function InviteLink({ token }: { token: string }) {
         await navigator.clipboard.writeText(url);
         setCopied(true);
       }
+      void trackJourney("friend_invite_shared");
     } catch (error) {
       if (!(error instanceof Error && error.name === "AbortError")) setManual(url);
     }
@@ -209,7 +213,7 @@ function InviteLink({ token }: { token: string }) {
       </Button>
       {manual && (
         <label className="mt-3 block text-sm">Copy this link to send it yourself
-          <input className="mt-2 w-full border p-2" readOnly value={manual} onFocus={(e) => e.target.select()} />
+          <input className="mt-2 w-full border p-2" readOnly value={manual} onFocus={(e) => e.target.select()} onCopy={() => void trackJourney("friend_invite_shared")} />
         </label>
       )}
     </>

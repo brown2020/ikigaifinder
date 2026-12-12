@@ -59,7 +59,7 @@ export default function FriendBallot({ token, portraits }: { token: string; port
         ) : (
           <>
             <p className="mt-8 text-muted-foreground">What might your friends pick for you?</p>
-            <ButtonLink className="mt-4" href="/ikigai-finder/quick">Discover my three futures <ArrowRight className="size-4" /></ButtonLink>
+            <ButtonLink className="mt-4" href="/ikigai-finder/quick?via=friend" rel="noreferrer">Discover my three futures <ArrowRight className="size-4" /></ButtonLink>
             <p className="mt-3 text-sm text-muted-foreground">Four questions · Free · Sign in for your results</p>
           </>
         )}
