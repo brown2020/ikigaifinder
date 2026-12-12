@@ -107,6 +107,7 @@ export default function QuickQuestionnaire(): React.ReactElement {
 
   return (
     <form
+      onInput={markStarted}
       onSubmit={(event) => void handleSubmit(onSubmit)(event)}
       noValidate
       className="mx-auto grid w-full max-w-xl grow content-center px-5 py-6 max-sm:[body:has(.consent-banner)_&]:pb-48 sm:px-8 sm:py-12 md:max-w-6xl md:grid-cols-2 md:gap-x-10 lg:gap-x-20"
@@ -136,8 +137,19 @@ export default function QuickQuestionnaire(): React.ReactElement {
 
       <div className="min-w-0 md:col-start-1 md:self-start">
         {current ? (
-          <>
-            <div role="group" aria-label="Choose any that fit or write your own answer" className="mb-3 mt-4 flex flex-wrap gap-2 md:mt-6">
+          <div className="mt-4 flex flex-col gap-3 md:mt-6">
+            <AnswerField
+              key={id}
+              id={id}
+              className="[&_textarea]:text-base"
+              placeholder={current.question.placeholder}
+              hints={current.question.hints}
+              error={error}
+              onDictate={(text) => changeAnswer([getValues(id).trim(), text].filter(Boolean).join("\n"))}
+              registration={register(id, { validate: validateQuickAnswer })}
+            />
+            {error && <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
+            <div role="group" aria-label="Choose any that fit or write your own answer" className="flex flex-wrap gap-2">
               {starters[current.circle.id].map((text) => {
                 const pressed = values[id]?.split("\n").some((line) => line.trim() === text) ?? false;
                 const Icon = pressed ? Check : Plus;
@@ -147,7 +159,7 @@ export default function QuickQuestionnaire(): React.ReactElement {
                     type="button"
                     aria-pressed={pressed}
                     onClick={() => changeAnswer(toggleStarter(getValues(id), text))}
-                    className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-ring",
+                    className={cn("inline-flex min-h-10 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-ring lg:px-3 lg:text-sm",
                       pressed ? "border-primary bg-primary-soft text-primary-hover" : "border-border bg-card hover:border-primary")}
                   >
                     <Icon className="size-3.5 text-primary" aria-hidden="true" /> {text}
@@ -155,18 +167,7 @@ export default function QuickQuestionnaire(): React.ReactElement {
                 );
               })}
             </div>
-            <AnswerField
-              key={id}
-              id={id}
-              className="[&_textarea]:text-base"
-              placeholder={current.question.placeholder}
-              hints={current.question.hints}
-              error={error}
-              onDictate={(text) => changeAnswer([getValues(id).trim(), text].filter(Boolean).join("\n"))}
-              registration={register(id, { validate: validateQuickAnswer, onChange: markStarted })}
-            />
-            {error && <p id={`${id}-error`} role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
-          </>
+          </div>
         ) : (
           <PurposeConnections answers={answers} selected={connection} onSelect={setConnection} onEdit={edit} />
         )}
@@ -186,6 +187,11 @@ export default function QuickQuestionnaire(): React.ReactElement {
           )}
           <AutosaveStatus state={autosave} />
         </div>
+        {step > 0 && (
+          <Link href="/ikigai-finder" className="mt-4 inline-block text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground">
+            Go deeper with the full reflection
+          </Link>
+        )}
       </div>
     </form>
   );
@@ -203,7 +209,7 @@ function ReflectionProgress({ step, answers }: { step: number; answers: Partial<
         {IKIGAI_CIRCLES.map(({ id, color }, index) => (
           <span
             key={id}
-            className="h-1.5 w-4 rounded-full bg-border sm:w-7"
+            className="h-1.5 w-4 rounded-full bg-border lg:w-7"
             style={{ backgroundColor: answers[id] || index === step ? color : undefined }}
           />
         ))}

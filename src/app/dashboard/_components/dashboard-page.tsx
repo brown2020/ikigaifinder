@@ -8,6 +8,7 @@ import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Skeleton } from "@/components/ui/Skeleton";
 import IkigaiDiagram from "@/components/ikigai/IkigaiDiagram";
 import MyPurpose from "@/components/journey/MyPurpose";
+import JourneyProgress from "@/components/journey/JourneyProgress";
 import SharePanel from "@/components/share/SharePanel";
 import AskFriends from "@/components/share/AskFriends";
 import CardFormatDownloads from "@/components/share/CardFormatDownloads";
@@ -41,20 +42,32 @@ export default function DashboardPage({ userId, initial }: DashboardPageProps): 
   const ikigai = useIkigaiStore((s) => s.ikigaiData);
   const status = useIkigaiStore((s) => s.status);
   const retry = useIkigaiStore((s) => s.fetchIkigai);
-  if (status === "error" && !initial.coverImage) {
-    return <button className="m-auto p-6 text-primary" onClick={retry}>Couldn’t load your progress. Retry</button>;
+  if (status !== "ready") {
+    if (status === "error") {
+      return (
+        <div className="mx-auto w-full max-w-6xl px-5 py-8">
+          <button className="mb-6 text-primary" onClick={retry}>Couldn’t load your progress. Retry</button>
+          {initial.coverImage && <CardDashboard userId={userId} initial={initial} coverImage={initial.coverImage} ikigai={null} />}
+        </div>
+      );
+    }
+    return <DashboardSkeleton />;
   }
-  if (status !== "ready" && !initial.coverImage) return <DashboardSkeleton />;
+  return <LoadedDashboard userId={userId} initial={initial} ikigai={ikigai} />;
+}
+
+function LoadedDashboard({ userId, initial, ikigai }: DashboardPageProps & { ikigai: Ikigai }) {
   const selected = ikigai.ikigaiSelected;
   const coverImage = ikigai.ikigaiCoverImage || initial.coverImage;
   const hasStep = selected && (hasCurrentReport(ikigai) || ikigai.ikigaiExperiment?.statement === selected.ikigai);
   if (!hasStep && !coverImage) return <JourneyStage ikigai={ikigai} />;
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8">
+    <div className="mx-auto w-full max-w-6xl px-5 pb-12 pt-6 sm:px-8">
       {selected && (
         <>
-          <div className="grid items-center gap-8 md:grid-cols-[1fr_1.15fr] lg:gap-14">
+          {hasStep && <JourneyProgress current="live" />}
+          <div className="mt-7 grid items-center gap-8 md:grid-cols-[1fr_1.15fr] lg:gap-14">
             <div className="min-w-0">
               <Greeting />
               {hasStep ? <ExperimentCard className="mt-4" /> : (
@@ -84,32 +97,29 @@ export default function DashboardPage({ userId, initial }: DashboardPageProps): 
   );
 }
 
-function CardDashboard({ userId, initial, coverImage, ikigai }: DashboardPageProps & { coverImage: string; ikigai: Ikigai }) {
-  const selected = ikigai.ikigaiSelected;
-  const statement = selected ? displayStatement(selected.ikigai) : initial.statement;
+function CardDashboard({ userId, initial, coverImage, ikigai }: DashboardPageProps & { coverImage: string; ikigai: Ikigai | null }) {
+  const selected = ikigai?.ikigaiSelected;
+  const statement = ikigai?.ikigaiCardStatement || initial.statement;
   const person = useProfileStore(selectFormattedName);
-  const cardName = usablePersonName(ikigai.ikigaiCardName) || (person === "You" ? "" : person);
+  const cardName = usablePersonName(ikigai?.ikigaiCardName) || (person === "You" ? "" : person);
 
   return (
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-14">
-        <div className="lg:sticky lg:top-24 lg:self-start">
-          <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-muted shadow-[0_24px_60px_-30px_rgba(31,26,23,0.45)]">
-            <SafeImage src={coverImage} alt={statement ? `Ikigai card: ${statement}` : "My ikigai card"} fill sizes="(max-width: 1024px) 100vw, 600px" className="object-cover" />
-          </div>
-        </div>
-
-        <div>
-          {!selected && <h1 className="mb-4 font-display text-2xl font-semibold">{statement ?? "Your ikigai"}</h1>}
-          <SharePanel userId={userId} coverImage={coverImage} initialSharable={initial.sharable} />
-          {selected && (
-            <div className="mt-4">
-              <p className="text-sm font-medium">More sizes</p>
-              <CardFormatDownloads className="mt-2" statement={selected.ikigai} name={cardName} imageUrl={ikigai.ikigaiImage || undefined} />
-            </div>
-          )}
-          {!selected && <CardActions />}
-        </div>
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-14">
+      <div className="relative aspect-square w-full self-start overflow-hidden rounded-2xl bg-muted shadow-sm">
+        <SafeImage src={coverImage} alt={statement ? `Ikigai card: ${statement}` : "My ikigai card"} fill sizes="(max-width: 1024px) 100vw, 600px" className="object-cover" />
       </div>
+      <div>
+        {!selected && <h1 className="mb-4 font-display text-2xl font-semibold">{statement ?? "Your ikigai"}</h1>}
+        <SharePanel userId={userId} coverImage={coverImage} initialSharable={initial.sharable} />
+        {selected && (
+          <div className="mt-4">
+            <p className="text-sm font-medium">More sizes</p>
+            <CardFormatDownloads className="mt-2" statement={selected.ikigai} name={cardName} imageUrl={ikigai.ikigaiImage || undefined} />
+          </div>
+        )}
+        {!selected && <CardActions />}
+      </div>
+    </div>
   );
 }
 

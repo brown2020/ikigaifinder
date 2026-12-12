@@ -38,13 +38,11 @@ export default function ExperimentCard({ className }: { className?: string }) {
   );
 }
 
-function Step({ experiment, stepIndex, detail, response, committed }: StepProps) {
+function useStepEditor({ experiment, stepIndex, detail }: StepProps) {
   const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState<Feeling | "step" | null>(null);
   const [failed, setFailed] = useState(false);
-  const { steps } = experiment;
-  const checkIn = committed && !draft;
 
   const save = async (feeling: Feeling | null) => {
     if (saving) return;
@@ -67,30 +65,43 @@ function Step({ experiment, stepIndex, detail, response, committed }: StepProps)
     }
   };
 
+  const toggle = () => {
+    setFailed(false);
+    setDraft(draft ? null : { stepIndex, detail });
+  };
+  return { draft, setDraft, failed, saving, save, toggle };
+}
+
+function StepSummary({ experiment, stepIndex, detail, committed, response }: StepProps) {
+  const step = experiment.steps[stepIndex];
+  return (
+    <div role="status">
+      {response && (
+        <p className="mt-4 rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-hover">{response}</p>
+      )}
+      {committed && (
+        <p className="mt-4 flex items-center gap-1.5 text-sm font-medium text-success">
+          <Check className="size-4" aria-hidden="true" />
+          {!experiment.attempts?.length && step.done ? "You tried this" : "Saved. Come back after you try it."}
+        </p>
+      )}
+      <h3 className="mt-3 font-display text-2xl font-semibold leading-tight wrap-anywhere">{step.title}</h3>
+      <p className="mt-2 max-w-prose leading-relaxed text-muted-foreground wrap-anywhere">{detail}</p>
+    </div>
+  );
+}
+
+function Step(props: StepProps) {
+  const { experiment, stepIndex, detail, committed } = props;
+  const { steps } = experiment;
+  const { draft, setDraft, failed, saving, save, toggle } = useStepEditor(props);
+  const checkIn = committed && !draft;
+
   return (
     <>
-      <div role="status">
-        {response && !draft && (
-          <p className="mt-4 rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-hover">{response}</p>
-        )}
-        {checkIn && (
-          <p className="mt-4 flex items-center gap-1.5 text-sm font-medium text-success">
-            <Check className="size-4" aria-hidden="true" />
-            {!experiment.attempts?.length && steps[stepIndex].done ? "You tried this" : "Saved. Come back after you try it."}
-          </p>
-        )}
-        {!draft && (
-          <>
-            <h3 className="mt-3 font-display text-2xl font-semibold leading-tight [overflow-wrap:anywhere]">
-              {steps[stepIndex].title}
-            </h3>
-            <p className="mt-2 max-w-prose leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{detail}</p>
-          </>
-        )}
-      </div>
-      {draft && (
+      {draft ? (
         <StepEditor steps={steps} initial={{ stepIndex, detail }} draft={draft} onChange={setDraft} disabled={!!saving} />
-      )}
+      ) : <StepSummary {...props} />}
       {checkIn && (
         <fieldset className="mt-5" disabled={!!saving}>
           <legend className="text-sm font-medium">How did that feel?</legend>
@@ -125,10 +136,7 @@ function Step({ experiment, stepIndex, detail, response, committed }: StepProps)
           disabled={!!saving}
           className="px-3 text-sm text-muted-foreground"
           leftIcon={!draft && <Pencil className="size-3.5" aria-hidden="true" />}
-          onClick={() => {
-            setFailed(false);
-            setDraft(draft ? null : { stepIndex, detail });
-          }}
+          onClick={toggle}
         >
           {draft ? "Cancel" : steps.length > 1 ? "Edit or switch" : "Edit step"}
         </Button>
@@ -163,7 +171,7 @@ function StepEditor({ steps, initial, draft, onChange, disabled }: {
               onChange(index === initial.stepIndex ? initial : { stepIndex: index, detail: steps[index].detail });
             }}
           >
-            {steps.map((step, index) => <option key={`${step.title}-${index}`} value={index}>{step.title}</option>)}
+            {steps.map((step, index) => <option key={`${step.title}-${step.detail}`} value={index}>{step.title}</option>)}
           </select>
         </label>
       )}

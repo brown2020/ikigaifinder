@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { STEPPER_QUESTIONS_JSON } from "@/constants/questions";
+import { resumeHref } from "./journey";
 import { firstOpenPrompt, quickQuestions, toQuickAnswers, toggleStarter, validateQuickAnswer } from "./quickReflection";
 
 describe("quick reflection", () => {
+  it("resumes the short path unless answers go beyond the four starter prompts", () => {
+    const answers = toQuickAnswers({ activities: "Reading" }, STEPPER_QUESTIONS_JSON);
+    const saved = {
+      answers, id: "main", ikigaiOptions: [], ikigaiSelected: null,
+      ikigaiGuidance: "", ikigaiImage: "", ikigaiCoverImage: "",
+    };
+    expect(resumeHref(saved)).toBe("/ikigai-finder/quick");
+    answers[0].questions[1].answer = ["Writing"];
+    expect(resumeHref(saved)).toBe("/ikigai-finder?step=2");
+  });
+
   it("combines several suggestions with free writing and removes only the matching line", () => {
     const personal = "Listening to music, especially piano\nPlaying for my family";
     const answer = toggleStarter(toggleStarter(personal, "Listening"), "Teaching");

@@ -26,8 +26,7 @@ export default function SiteHeader(): React.ReactElement {
           <div className="flex items-center gap-1">
             <nav aria-label="Main" className="hidden items-center gap-1 sm:flex">
               {appNav.slice(0, 2).map((item) => {
-                const active = isActivePath(pathname, item.path) ||
-                  (item.path === "/ikigai-finder" && isActivePath(pathname, "/generate-ikigai"));
+                const active = isActivePath(pathname, item.path);
                 return (
                   <Link
                     key={item.path}

@@ -9,7 +9,7 @@ export interface NavLink {
 
 export const appNav: NavLink[] = [
   { label: "My ikigai", path: "/dashboard", icon: Sparkles },
-  { label: "Journey", path: "/ikigai-finder", icon: Compass },
+  { label: "Journey", path: "/ikigai-finder/quick", icon: Compass },
   { label: "Profile", path: "/profile", icon: UserRound },
 ];
 
@@ -21,5 +21,8 @@ export const footerNav: { name: string; path: string }[] = [
 ];
 
 export function isActivePath(pathname: string, path: string): boolean {
+  if (path === "/ikigai-finder/quick") {
+    return pathname === "/" || isActivePath(pathname, "/ikigai-finder") || isActivePath(pathname, "/generate-ikigai");
+  }
   return pathname === path || pathname.startsWith(`${path}/`);
 }

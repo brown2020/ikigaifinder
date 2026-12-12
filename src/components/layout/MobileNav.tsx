@@ -19,8 +19,7 @@ export default function MobileNav(): React.ReactElement | null {
     >
       <ul className="grid h-14 grid-cols-3">
         {appNav.map((item) => {
-          const active = isActivePath(pathname, item.path) ||
-            (item.path === "/ikigai-finder" && isActivePath(pathname, "/generate-ikigai"));
+          const active = isActivePath(pathname, item.path);
           return (
             <li key={item.path}>
               <Link

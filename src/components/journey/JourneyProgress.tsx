@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { useIkigaiStore } from "@/zustand";
-import { completedSteps, isSectionStarted, JOURNEY_STEPS, type JourneyStepKey } from "@/utils/journey";
+import { hasCurrentReport, isSectionComplete, isSectionStarted, JOURNEY_STEPS, REFLECTION_SECTIONS, type JourneyStepKey } from "@/utils/journey";
 import { cn } from "@/utils/cn";
 
 const STEP_COLORS: Partial<Record<JourneyStepKey, string>> = {
@@ -12,13 +12,6 @@ const STEP_COLORS: Partial<Record<JourneyStepKey, string>> = {
   mission: "#2f8a6d",
   vocation: "#c98a1b",
 };
-
-const stages = [
-  { key: "discover", label: "Discover", href: "/ikigai-finder/quick" },
-  { key: "ideas", label: "Imagine", href: "/generate-ikigai" },
-  { key: "report", label: "Choose", href: "/generate-ikigai/report" },
-  { key: "live", label: "Live it", href: "/dashboard" },
-];
 
 export default function JourneyProgress({
   current,
@@ -29,14 +22,13 @@ export default function JourneyProgress({
   onSelectSection?: (section: number) => void;
 }): React.ReactElement {
   const ikigai = useIkigaiStore((s) => s.ikigaiData);
-  const done = completedSteps(ikigai);
-  const steps = onSelectSection ? JOURNEY_STEPS.slice(0, 4) : stages;
+  const steps = onSelectSection ? REFLECTION_SECTIONS : JOURNEY_STEPS;
   const currentIndex = steps.findIndex((s) => s.key === current);
 
   const isReachable = (index: number) => {
     if (index <= currentIndex) return true;
     if (onSelectSection) return ikigai.answers.slice(0, index).every(isSectionStarted);
-    return done.has(index === 2 ? "ideas" : "report");
+    return steps[index].key === "report" ? !!ikigai.ikigaiSelected : hasCurrentReport(ikigai);
   };
 
   return (
@@ -44,9 +36,9 @@ export default function JourneyProgress({
       <ol className="grid grid-cols-4 gap-1.5 sm:gap-2">
         {steps.map((step, index) => {
           const isCurrent = step.key === current;
-          const isDone = onSelectSection ? done.has(JOURNEY_STEPS[index].key) : index < currentIndex;
+          const isDone = onSelectSection ? isSectionComplete(ikigai.answers[index]) : index < currentIndex;
           const reachable = isReachable(index);
-          const color = onSelectSection ? STEP_COLORS[JOURNEY_STEPS[index].key] : "var(--shu)";
+          const color = STEP_COLORS[step.key] ?? "var(--shu)";
           const bar = (
             <>
               <span
