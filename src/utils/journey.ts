@@ -1,4 +1,5 @@
 import type { Ikigai, QuestionStep } from "@/types";
+import { QUICK_QUESTION_IDS } from "@/constants/questions";
 
 export const JOURNEY_STEPS = [
   { key: "passion", label: "Love", href: "/ikigai-finder?step=1" },
@@ -6,7 +7,7 @@ export const JOURNEY_STEPS = [
   { key: "mission", label: "World", href: "/ikigai-finder?step=3" },
   { key: "vocation", label: "Livelihood", href: "/ikigai-finder?step=4" },
   { key: "ideas", label: "Ideas", href: "/generate-ikigai" },
-  { key: "report", label: "Insights", href: "/generate-ikigai/report" },
+  { key: "report", label: "My purpose", href: "/generate-ikigai/report" },
   { key: "card", label: "Card", href: "/generate-ikigai/card" },
 ] as const;
 
@@ -69,8 +70,12 @@ export function completedSteps(ikigai: Ikigai): Set<JourneyStepKey> {
 export function resumeHref(ikigai: Ikigai): string {
   if (!ikigai.answers.some(isSectionStarted)) return "/ikigai-finder/quick";
   const section = firstUnstartedSection(ikigai.answers);
-  if (section) return `/ikigai-finder?step=${section}`;
+  if (section) {
+    const fullReflection = ikigai.answers.some((step) =>
+      step.questions.some((q) => q.id !== QUICK_QUESTION_IDS[step.id] && hasAnswer(q.answer))
+    );
+    return fullReflection ? `/ikigai-finder?step=${section}` : "/ikigai-finder/quick";
+  }
   if (!ikigai.ikigaiSelected) return "/generate-ikigai";
-  if (!hasCurrentReport(ikigai)) return "/generate-ikigai/report";
-  return "/generate-ikigai/card";
+  return "/generate-ikigai/report";
 }

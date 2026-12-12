@@ -3,7 +3,7 @@ import JourneyGate from "@/components/journey/JourneyGate";
 import ReportStep from "@/components/journey/ReportStep";
 import { requirePageSession } from "@/lib/auth/requirePage";
 
-export const metadata: Metadata = { title: "Your insights" };
+export const metadata: Metadata = { title: "My purpose" };
 
 export default async function ReportPage() {
   await requirePageSession("/generate-ikigai/report");

@@ -91,20 +91,20 @@ const circles = [
 
 const steps = [
   {
-    title: "Reflect",
-    body: "Answer four quick questions, one per circle, or take the full reflection. If you get stuck, written questions offer prompts to start from.",
+    title: "Discover",
+    body: "Tap a suggestion, type, or dictate a few words for each of four questions. Watch your purpose map take shape.",
+  },
+  {
+    title: "Imagine",
+    body: "Sign in to see what connects your answers and picture three possible futures. Ask friends which one they see in you, if you like.",
   },
   {
     title: "Choose",
-    body: "AI suggests a connection between your answers and three ways it could show up in everyday life. Pick a direction, rewrite it, or explore others.",
+    body: "Pick the future that feels right and put it in your own words. Save your illustrated portrait or explore the insights behind it.",
   },
   {
-    title: "Understand",
-    body: "A short report shows why your statement fits, where to grow, and three first steps you can try as a 7-day experiment.",
-  },
-  {
-    title: "Keep it close",
-    body: "Turn your statement into a card with a background painted for it. Download it, or share a link when you're ready.",
+    title: "Live it",
+    body: "Try one small step. Come back and say how it felt to get a follow-up suggestion. Your reflections stay private.",
   },
 ] as const;
 

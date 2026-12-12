@@ -103,11 +103,17 @@ export interface IkigaiReport {
   keywords: Record<CircleId, string[]>;
 }
 
-/** A week of small actions drawn from the report's first steps. */
+/** Private steps and reflections for one chosen statement. */
 export interface IkigaiExperiment {
   statement: string;
   startedAt: string;
   steps: { title: string; detail: string; done: boolean }[];
+  /** Older experiments only have steps. A null feeling marks the current commitment. */
+  attempts?: {
+    stepIndex: number;
+    detail: string;
+    feeling: "Energized" | "Curious" | "Neutral" | "Drained" | null;
+  }[];
 }
 
 /** A statement the person chose earlier and later replaced. Dates are ISO strings. */

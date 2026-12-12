@@ -1,146 +1,179 @@
 "use client";
 
 import { useState } from "react";
-import { Check, FlaskConical, Footprints } from "lucide-react";
-import toast from "react-hot-toast";
+import { Check, LockKeyhole, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Textarea } from "@/components/ui/Input";
+import { fieldClasses } from "@/components/ui/styles";
 import { useIkigaiStore } from "@/zustand";
+import { trackJourney } from "@/firebase/analytics";
 import { hasCurrentReport } from "@/utils/journey";
 import { cn } from "@/utils/cn";
-import type { IkigaiExperiment, IkigaiReport } from "@/types";
+import { nextStep, recordAttempt } from "@/utils/nextStep";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const FEELINGS = ["Energized", "Curious", "Neutral", "Drained"] as const;
+type Feeling = (typeof FEELINGS)[number];
+type StepProps = NonNullable<ReturnType<typeof nextStep>>;
+type Draft = Pick<StepProps, "stepIndex" | "detail">;
 
-/**
- * The report's first steps as a 7-day experiment the person can tick off.
- * Before it starts, the steps are shown as suggestions with a start button.
- */
 export default function ExperimentCard({ className }: { className?: string }) {
   const ikigai = useIkigaiStore((s) => s.ikigaiData);
-  const report = hasCurrentReport(ikigai) ? ikigai.ikigaiReport : null;
   const statement = ikigai.ikigaiSelected?.ikigai;
-  const experiment = ikigai.ikigaiExperiment?.statement === statement ? ikigai.ikigaiExperiment : null;
-
-  if (experiment) return <RunningExperiment experiment={experiment} className={className} />;
-  if (report && statement) return <SuggestedSteps report={report} statement={statement} className={className} />;
-  return null;
-}
-
-function RunningExperiment({ experiment, className }: { experiment: IkigaiExperiment; className?: string }) {
-  const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
-  const [now] = useState(() => Date.now());
-  const doneCount = experiment.steps.filter((s) => s.done).length;
-  const total = experiment.steps.length;
-  const day = Math.min(7, Math.floor((now - new Date(experiment.startedAt).getTime()) / DAY_MS) + 1);
-  const finished = doneCount === total;
-
-  const toggle = (index: number) => {
-    const steps = experiment.steps.map((s, i) => (i === index ? { ...s, done: !s.done } : s));
-    void updateIkigai({ ikigaiExperiment: { ...experiment, steps } });
-  };
+  if (!statement) return null;
+  const report = hasCurrentReport(ikigai) ? ikigai.ikigaiReport : null;
+  const step = nextStep(statement, report?.firstSteps ?? [], ikigai.ikigaiExperiment);
+  if (!step) return null;
 
   return (
-    <Card className={cn("p-6", className)}>
-      <div className="flex items-start justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
-          <FlaskConical className="size-5 text-primary" aria-hidden="true" />
-          Your 7-day experiment
-        </h2>
-        <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-          {finished ? "Complete" : `Day ${day} of 7`}
+    <Card className={cn("p-5 sm:p-6", className)}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">My next step</h2>
+        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          <LockKeyhole className="size-3" aria-hidden="true" /> Private
         </span>
       </div>
-      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${(doneCount / Math.max(total, 1)) * 100}%` }} />
-      </div>
-      <p className="mt-2 text-sm text-muted-foreground">
-        {finished
-          ? "You did all three. Notice what energized you; that's evidence for your ikigai."
-          : `${doneCount} of ${total} done`}
-      </p>
-      <ul className="mt-4 space-y-2">
-        {experiment.steps.map((step, i) => (
-          <li key={step.title}>
-            <button
-              type="button"
-              role="checkbox"
-              aria-checked={step.done}
-              onClick={() => toggle(i)}
-              className="flex w-full gap-3 rounded-xl p-2 text-left hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "mt-0.5 grid size-5 shrink-0 place-items-center rounded-md border-2 transition-colors",
-                  step.done ? "border-primary bg-primary text-primary-foreground" : "border-border-strong"
-                )}
-              >
-                {step.done && <Check className="size-3.5" strokeWidth={3} />}
-              </span>
-              <span>
-                <span className={cn("block font-medium", step.done && "text-muted-foreground line-through")}>{step.title}</span>
-                <span className="block text-sm text-muted-foreground">{step.detail}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <Step key={statement} {...step} />
     </Card>
   );
 }
 
-function SuggestedSteps({ report, statement, className }: { report: IkigaiReport; statement: string; className?: string }) {
+function Step({ experiment, stepIndex, detail, response, committed }: StepProps) {
   const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
-  const [starting, setStarting] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [saving, setSaving] = useState<Feeling | "step" | null>(null);
+  const [failed, setFailed] = useState(false);
+  const { steps } = experiment;
+  const checkIn = committed && !draft;
 
-  const start = async () => {
-    if (starting) return;
-    setStarting(true);
+  const save = async (feeling: Feeling | null) => {
+    if (saving) return;
+    setSaving(feeling ?? "step");
+    setFailed(false);
     try {
-      const ok = await updateIkigai({
-        ikigaiExperiment: {
-          statement,
-          startedAt: new Date().toISOString(),
-          steps: report.firstSteps.map((s) => ({ ...s, done: false })),
-        },
-      });
-      if (ok) toast.success("Your 7-day experiment has started");
-      else toast.error("We couldn't start your experiment. Please try again.");
+      const attempt = {
+        stepIndex: draft?.stepIndex ?? stepIndex,
+        detail: draft?.detail.trim() ?? detail,
+        feeling,
+      };
+      const ok = await updateIkigai({ ikigaiExperiment: recordAttempt(experiment, attempt) });
+      if (!ok) return setFailed(true);
+      setDraft(null);
+      void trackJourney(feeling ? "reflection_logged" : "experiment_started");
+    } catch {
+      setFailed(true);
     } finally {
-      setStarting(false);
+      setSaving(null);
     }
   };
 
   return (
-    <Card className={cn("p-6", className)}>
-      <h2 className="flex items-center gap-2 font-display text-xl font-semibold">
-        <Footprints className="size-5 text-primary" aria-hidden="true" />
-        Try this week
-      </h2>
-      <ol className="mt-4 space-y-4">
-        {report.firstSteps.map((step, i) => (
-          <li key={step.title} className="flex gap-3">
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-semibold text-primary">
-              {i + 1}
-            </span>
-            <span>
-              <span className="block font-medium">{step.title}</span>
-              <span className="block text-sm text-muted-foreground">{step.detail}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-      <Button
-        className="mt-5"
-        size="sm"
-        onClick={start}
-        isLoading={starting}
-        loadingText="Starting…"
-        leftIcon={<FlaskConical className="size-4" aria-hidden="true" />}
-      >
-        Start a 7-day experiment
-      </Button>
-    </Card>
+    <>
+      <div role="status">
+        {response && !draft && (
+          <p className="mt-4 rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary-hover">{response}</p>
+        )}
+        {checkIn && (
+          <p className="mt-4 flex items-center gap-1.5 text-sm font-medium text-success">
+            <Check className="size-4" aria-hidden="true" />
+            {!experiment.attempts?.length && steps[stepIndex].done ? "You tried this" : "Saved. Come back after you try it."}
+          </p>
+        )}
+        {!draft && (
+          <>
+            <h3 className="mt-3 font-display text-2xl font-semibold leading-tight [overflow-wrap:anywhere]">
+              {steps[stepIndex].title}
+            </h3>
+            <p className="mt-2 max-w-prose leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{detail}</p>
+          </>
+        )}
+      </div>
+      {draft && (
+        <StepEditor steps={steps} initial={{ stepIndex, detail }} draft={draft} onChange={setDraft} disabled={!!saving} />
+      )}
+      {checkIn && (
+        <fieldset className="mt-5" disabled={!!saving}>
+          <legend className="text-sm font-medium">How did that feel?</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {FEELINGS.map((feeling) => (
+              <Button
+                key={feeling}
+                variant="neutral"
+                className="px-4 text-sm"
+                onClick={() => save(feeling)}
+                isLoading={saving === feeling}
+              >
+                {feeling}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <div className={cn("flex flex-wrap items-center gap-2", checkIn ? "mt-2" : "mt-5")}>
+        {!checkIn && (
+          <Button
+            disabled={!!saving || (draft !== null && !draft.detail.trim())}
+            isLoading={saving === "step"}
+            loadingText="Saving…"
+            onClick={() => save(null)}
+          >
+            I’ll try this
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          disabled={!!saving}
+          className="px-3 text-sm text-muted-foreground"
+          leftIcon={!draft && <Pencil className="size-3.5" aria-hidden="true" />}
+          onClick={() => {
+            setFailed(false);
+            setDraft(draft ? null : { stepIndex, detail });
+          }}
+        >
+          {draft ? "Cancel" : steps.length > 1 ? "Edit or switch" : "Edit step"}
+        </Button>
+      </div>
+      {failed && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          We couldn’t save that. Please try again.
+        </p>
+      )}
+    </>
+  );
+}
+
+function StepEditor({ steps, initial, draft, onChange, disabled }: {
+  steps: StepProps["experiment"]["steps"];
+  initial: Draft;
+  draft: Draft;
+  onChange: (draft: Draft) => void;
+  disabled: boolean;
+}) {
+  return (
+    <div className="mt-4 space-y-3">
+      {steps.length > 1 && (
+        <label className="block text-sm font-medium">
+          Choose an idea
+          <select
+            className={cn(fieldClasses, "mt-1.5 h-11")}
+            disabled={disabled}
+            value={draft.stepIndex}
+            onChange={(event) => {
+              const index = Number(event.target.value);
+              onChange(index === initial.stepIndex ? initial : { stepIndex: index, detail: steps[index].detail });
+            }}
+          >
+            {steps.map((step, index) => <option key={`${step.title}-${index}`} value={index}>{step.title}</option>)}
+          </select>
+        </label>
+      )}
+      <Textarea
+        label="What will you try?"
+        value={draft.detail}
+        onChange={(event) => onChange({ ...draft, detail: event.target.value })}
+        maxLength={240}
+        disabled={disabled}
+      />
+    </div>
   );
 }

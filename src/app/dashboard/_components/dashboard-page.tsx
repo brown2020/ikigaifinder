@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Skeleton } from "@/components/ui/Skeleton";
 import IkigaiDiagram from "@/components/ikigai/IkigaiDiagram";
-import ScoreBars from "@/components/ikigai/ScoreBars";
+import MyPurpose from "@/components/journey/MyPurpose";
 import SharePanel from "@/components/share/SharePanel";
 import AskFriends from "@/components/share/AskFriends";
 import CardFormatDownloads from "@/components/share/CardFormatDownloads";
@@ -17,7 +17,7 @@ import { CIRCLE_BY_STEP, type CircleId } from "@/constants/ikigai";
 import { useIkigaiStore, useProfileStore, selectFormattedName } from "@/zustand";
 import { usablePersonName } from "@/utils/personName";
 import { displayStatement, FUTURES_PER_RUN, normalizeStatement } from "@/utils/ikigaiList";
-import { canGenerate, hasCurrentReport, isSectionComplete, isSectionStarted, resumeHref } from "@/utils/journey";
+import { canGenerate, hasCurrentReport, isSectionStarted, resumeHref } from "@/utils/journey";
 import type { Ikigai, IkigaiSummary } from "@/types";
 
 interface DashboardPageProps {
@@ -26,8 +26,8 @@ interface DashboardPageProps {
 }
 
 const CARD_ACTIONS = [
-  { href: "/generate-ikigai/report", label: "My insights", icon: Lightbulb },
-  { href: "/generate-ikigai/card", label: "Redesign card", icon: Palette },
+  { href: "/generate-ikigai/report", label: "My purpose & insights", icon: Lightbulb },
+  { href: "/generate-ikigai/card", label: "Design my card", icon: Palette },
   { href: "/generate-ikigai", label: "Explore ideas", icon: Sparkles },
   { href: "/ikigai-finder?step=1", label: "Revisit answers", icon: RefreshCcw },
 ];
@@ -39,50 +39,77 @@ function Greeting() {
 
 export default function DashboardPage({ userId, initial }: DashboardPageProps): React.ReactElement {
   const ikigai = useIkigaiStore((s) => s.ikigaiData);
-  const ready = useIkigaiStore((s) => s.status) === "ready";
-  const coverImage = (ready && ikigai.ikigaiCoverImage) || initial.coverImage;
+  const status = useIkigaiStore((s) => s.status);
+  const retry = useIkigaiStore((s) => s.fetchIkigai);
+  if (status === "error" && !initial.coverImage) {
+    return <button className="m-auto p-6 text-primary" onClick={retry}>Couldn’t load your progress. Retry</button>;
+  }
+  if (status !== "ready" && !initial.coverImage) return <DashboardSkeleton />;
+  const selected = ikigai.ikigaiSelected;
+  const coverImage = ikigai.ikigaiCoverImage || initial.coverImage;
+  const hasStep = selected && (hasCurrentReport(ikigai) || ikigai.ikigaiExperiment?.statement === selected.ikigai);
+  if (!hasStep && !coverImage) return <JourneyStage ikigai={ikigai} />;
 
-  if (coverImage) return <CardDashboard userId={userId} initial={initial} coverImage={coverImage} ikigai={ikigai} ready={ready} />;
-  if (!ready) return <DashboardSkeleton />;
-  return <JourneyStage ikigai={ikigai} />;
+  return (
+    <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8">
+      {selected && (
+        <>
+          <div className="grid items-center gap-8 md:grid-cols-[1fr_1.15fr] lg:gap-14">
+            <div className="min-w-0">
+              <Greeting />
+              {hasStep ? <ExperimentCard className="mt-4" /> : (
+                <div className="mt-4">
+                  <ButtonLink href="/generate-ikigai/report">Find my next step</ButtonLink>
+                </div>
+              )}
+              <Friends ikigai={ikigai} />
+              {coverImage && <StaleCardNotice selected={selected.ikigai} cardStatement={ikigai.ikigaiCardStatement} />}
+            </div>
+            <MyPurpose ikigai={ikigai} />
+          </div>
+          <details className="mt-8 border-t border-border">
+            <summary className="cursor-pointer py-4 font-medium text-primary">Explore deeper · insights, cards & history</summary>
+            <CardActions />
+            <CheckInCard ikigai={ikigai} className="mt-6 p-6" />
+          </details>
+        </>
+      )}
+      {coverImage && (
+        <details open={!selected} className="mt-4 border-t border-border">
+          <summary className="cursor-pointer py-4 font-medium text-primary">My card & sharing settings</summary>
+          <CardDashboard userId={userId} initial={initial} coverImage={coverImage} ikigai={ikigai} />
+        </details>
+      )}
+    </div>
+  );
 }
 
-function CardDashboard({ userId, initial, coverImage, ikigai, ready }: DashboardPageProps & { coverImage: string; ikigai: Ikigai; ready: boolean }) {
-  const selected = ready ? ikigai.ikigaiSelected : null;
+function CardDashboard({ userId, initial, coverImage, ikigai }: DashboardPageProps & { coverImage: string; ikigai: Ikigai }) {
+  const selected = ikigai.ikigaiSelected;
   const statement = selected ? displayStatement(selected.ikigai) : initial.statement;
   const person = useProfileStore(selectFormattedName);
   const cardName = usablePersonName(ikigai.ikigaiCardName) || (person === "You" ? "" : person);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-5 pb-16 pt-10 sm:px-8 sm:pt-14">
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] lg:gap-14">
         <div className="lg:sticky lg:top-24 lg:self-start">
           <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-muted shadow-[0_24px_60px_-30px_rgba(31,26,23,0.45)]">
-            <SafeImage src={coverImage} alt={statement ? `Ikigai card: ${statement}` : "My ikigai card"} fill sizes="(max-width: 1024px) 100vw, 600px" className="object-cover" priority />
+            <SafeImage src={coverImage} alt={statement ? `Ikigai card: ${statement}` : "My ikigai card"} fill sizes="(max-width: 1024px) 100vw, 600px" className="object-cover" />
           </div>
         </div>
 
         <div>
-          <Greeting />
-          <h1 className="mt-3 font-display text-2xl font-semibold leading-snug tracking-tight sm:text-[2rem]">
-            {statement ?? "Your ikigai"}
-          </h1>
-          {selected ? <ScoreBars scores={selected} className="mt-6" /> : !ready && <Skeleton className="mt-6 h-10 w-full" />}
-          {selected && <StaleCardNotice selected={selected.ikigai} cardStatement={ikigai.ikigaiCardStatement} />}
-
-          <SharePanel className="mt-8" userId={userId} coverImage={coverImage} initialSharable={initial.sharable} />
+          {!selected && <h1 className="mb-4 font-display text-2xl font-semibold">{statement ?? "Your ikigai"}</h1>}
+          <SharePanel userId={userId} coverImage={coverImage} initialSharable={initial.sharable} />
           {selected && (
             <div className="mt-4">
               <p className="text-sm font-medium">More sizes</p>
               <CardFormatDownloads className="mt-2" statement={selected.ikigai} name={cardName} imageUrl={ikigai.ikigaiImage || undefined} />
             </div>
           )}
-          <CardActions />
-          {ready && <Friends ikigai={ikigai} />}
-          {selected && <OngoingCards ikigai={ikigai} />}
+          {!selected && <CardActions />}
         </div>
       </div>
-    </div>
   );
 }
 
@@ -118,22 +145,6 @@ function CardActions() {
   );
 }
 
-/** The experiment, check-in, and personal map that follow a chosen statement. */
-function OngoingCards({ ikigai }: { ikigai: Ikigai }) {
-  return (
-    <>
-      <ExperimentCard className="mt-8" />
-      <CheckInCard ikigai={ikigai} className="mt-8 p-6" />
-      {hasCurrentReport(ikigai) && ikigai.ikigaiReport && (
-        <Card className="mt-8 p-6">
-          <h2 className="font-display text-xl font-semibold">Your ikigai map</h2>
-          <IkigaiDiagram className="mx-auto mt-4 max-w-[340px]" words={ikigai.ikigaiReport.keywords} />
-        </Card>
-      )}
-    </>
-  );
-}
-
 function DashboardSkeleton() {
   return (
     <div className="mx-auto w-full max-w-3xl px-5 py-16" role="status" aria-label="Loading">
@@ -155,17 +166,14 @@ function journeyStage(ikigai: Ikigai, doneCount: number) {
   if (!ikigai.ikigaiSelected) {
     return { title: "Your ideas are ready to explore", body: "Your answers are complete. Choose the ikigai statement that sounds most like you.", cta: "See my ideas" };
   }
-  if (!hasCurrentReport(ikigai)) {
-    return { title: "See why it fits you", body: "Get a short report on how your statement draws on each circle, your growth edge, and first steps to try this week.", cta: "See my insights" };
-  }
-  return { title: "One last step: your card", body: "Turn your statement into a card you can keep, download, or share.", cta: "Design my card" };
+  return { title: "Make it yours", body: "See the gift you bring to this future and choose a small way to try it.", cta: "See my purpose" };
 }
 
 function JourneyStage({ ikigai }: { ikigai: Ikigai }) {
   const active: Partial<Record<CircleId, boolean>> = {};
   ikigai.answers.forEach((step) => {
     const circle = CIRCLE_BY_STEP[step.id as keyof typeof CIRCLE_BY_STEP];
-    if (circle) active[circle.id] = isSectionComplete(step);
+    if (circle) active[circle.id] = isSectionStarted(step);
   });
   const stage = journeyStage(ikigai, Object.values(active).filter(Boolean).length);
 

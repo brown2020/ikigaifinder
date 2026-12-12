@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowLeft, ArrowRight, Compass, RotateCw, Sprout } from "lucide-react";
+import { AlertCircle, Compass, Palette, RotateCw, Sprout } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Eyebrow } from "@/components/ui/Eyebrow";
@@ -11,7 +11,7 @@ import ScoreBars from "@/components/ikigai/ScoreBars";
 import { IKIGAI_CIRCLES } from "@/constants/ikigai";
 import { generateIkigaiReport } from "@/lib/generateReport";
 import { useIkigaiStore } from "@/zustand";
-import { displayStatement } from "@/utils/ikigaiList";
+import MyPurpose from "./MyPurpose";
 import { hasCurrentReport } from "@/utils/journey";
 import { toQuestionSections } from "@/utils/promptUtils";
 import ExperimentCard from "./ExperimentCard";
@@ -24,11 +24,6 @@ function ReportSkeleton() {
     <div className="space-y-6" role="status" aria-label="Writing your report">
       <Skeleton className="h-5 w-full" />
       <Skeleton className="h-5 w-4/5" />
-      <div className="grid gap-4 sm:grid-cols-2">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-36 rounded-2xl" />
-        ))}
-      </div>
       <Skeleton className="h-28 rounded-2xl" />
     </div>
   );
@@ -51,7 +46,9 @@ export default function ReportStep(): React.ReactElement {
     try {
       const result = await generateIkigaiReport(toQuestionSections(ikigai.answers), selected.ikigai);
       if (result.error) setError(result.error);
-      else await updateIkigai({ ikigaiReport: result.report });
+      else if (!(await updateIkigai({ ikigaiReport: result.report }))) {
+        setError("We couldn’t save your insights. Please check your connection.");
+      }
     } catch {
       setError("We couldn't write your report just now. Please try again.");
     } finally {
@@ -79,43 +76,40 @@ export default function ReportStep(): React.ReactElement {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-5 pb-32 pt-8 sm:px-8 sm:pt-10">
+    <div className="mx-auto w-full max-w-6xl px-5 pb-16 pt-6 sm:px-8">
       <JourneyProgress current="report" />
 
-      <header className="mt-10 grid items-center gap-8 md:grid-cols-[minmax(0,1fr)_340px] lg:gap-14">
-        <div>
-          <Eyebrow>Your insights</Eyebrow>
-          <h1 className="mt-3 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-            {displayStatement(selected.ikigai)}
-          </h1>
-          <ScoreBars scores={selected} className="mt-6" />
-        </div>
-        {report && (
-          <IkigaiDiagram
-            className="mx-auto w-full max-w-[340px] animate-fade-in"
-            words={report.keywords}
-          />
-        )}
-      </header>
-
-      <div className="mt-10" aria-live="polite" aria-busy={isWriting}>
-        {error && (
-          <div role="alert" className="mb-6 flex items-start gap-3 rounded-2xl border border-destructive/30 bg-destructive-soft p-4 text-sm">
-            <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
-            <div className="flex-1">
-              <p className="font-medium text-destructive">{error}</p>
-              <Button size="sm" variant="neutral" className="mt-2" onClick={write}>
-                Try again
-              </Button>
+      <div className="mt-7 grid items-center gap-6 md:grid-cols-[1.25fr_1fr] lg:gap-12">
+        <MyPurpose ikigai={ikigai} />
+        <div className="min-w-0 space-y-5" aria-busy={isWriting}>
+          {error && (
+            <div role="alert" className="rounded-2xl bg-destructive-soft p-4 text-sm text-destructive">
+              <AlertCircle className="mb-2 size-5" aria-hidden="true" />
+              <p>{error}</p>
+              <Button size="sm" variant="neutral" className="mt-2" onClick={write}>Try again</Button>
             </div>
+          )}
+          {!report && isWriting ? <ReportSkeleton /> : <ExperimentCard />}
+          <div className="flex flex-wrap justify-center gap-1">
+            <ButtonLink variant="ghost" size="sm" href="/generate-ikigai">Revisit futures</ButtonLink>
+            <ButtonLink variant="ghost" size="sm" href="/generate-ikigai/card">
+              <Palette className="size-4" aria-hidden="true" /> Design a card
+            </ButtonLink>
           </div>
-        )}
+        </div>
+      </div>
 
-        {!report ? (
-          isWriting && <ReportSkeleton />
-        ) : (
+      {report && (
+        <details className="mt-8 border-t border-border">
+          <summary className="cursor-pointer py-5 text-center font-medium text-primary">Explore deeper</summary>
           <div className="space-y-12 animate-fade-in">
-            <p className="max-w-3xl text-lg leading-relaxed sm:text-xl">{report.summary}</p>
+            <div className="grid items-center gap-6 md:grid-cols-[1fr_300px]">
+              <div>
+                <p className="text-lg leading-relaxed">{report.summary}</p>
+                <ScoreBars scores={selected} className="mt-6" />
+              </div>
+              <IkigaiDiagram className="mx-auto w-full max-w-[300px]" words={report.keywords} />
+            </div>
 
             <section aria-labelledby="fit-heading">
               <h2 id="fit-heading" className="font-display text-2xl font-semibold">Why this fits you</h2>
@@ -139,7 +133,7 @@ export default function ReportStep(): React.ReactElement {
               </ul>
             </section>
 
-            <section aria-labelledby="edge-heading" className="grid gap-4 lg:grid-cols-2">
+            <section aria-labelledby="edge-heading">
               <Card className="p-6">
                 <h2 id="edge-heading" className="flex items-center gap-2 font-display text-xl font-semibold">
                   <Sprout className="size-5 text-success" aria-hidden="true" /> Your growth edge
@@ -150,7 +144,6 @@ export default function ReportStep(): React.ReactElement {
                 <p className="mt-3">{report.growthEdge.advice}</p>
               </Card>
 
-<ExperimentCard />
             </section>
 
             <section aria-labelledby="paths-heading">
@@ -178,19 +171,8 @@ export default function ReportStep(): React.ReactElement {
               Rewrite insights
             </Button>
           </div>
-        )}
-      </div>
-
-      <div data-bottom-bar="always" className="fixed inset-x-0 bottom-14 z-30 border-t border-border bg-background/95 backdrop-blur sm:bottom-0">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
-          <ButtonLink href="/generate-ikigai" variant="ghost">
-            <ArrowLeft className="size-4" aria-hidden="true" /> Ideas
-          </ButtonLink>
-          <ButtonLink href="/generate-ikigai/card" size="lg">
-            Design my card <ArrowRight className="size-4" aria-hidden="true" />
-          </ButtonLink>
-        </div>
-      </div>
+        </details>
+      )}
     </div>
   );
 }
