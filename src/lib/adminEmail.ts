@@ -3,11 +3,14 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ADMIN_EMAIL_DOMAIN, ADMIN_EMAIL_FROM } from "@/constants/adminEmail";
+import { company } from "@/constants/company";
 import { adminAuth } from "@/firebase/firebaseAdmin";
 import { isAdmin } from "@/lib/auth/admin";
 import { requireAuth } from "@/lib/auth/session-server";
+import { emailAudience } from "@/lib/emailAudience";
 import { rateLimitAdminEmail } from "@/lib/rateLimit";
-import { adminEmailSchema, type AdminEmailInput } from "@/lib/validation";
+import { adminEmailSchema, audienceSchema, groupEmailSchema, type AdminEmailInput, type EmailAudience, type GroupEmail } from "@/lib/validation";
+import { absoluteSiteUrl } from "@/utils/siteUrl";
 
 const unauthorized = "Admin session expired. Sign in again.";
 const unavailable = "Couldn’t check the account. Try again.";
@@ -51,10 +54,69 @@ export async function sendAdminEmail(input: AdminEmailInput) {
   if (!email || email !== expectedEmail) return { error: "The recipient changed. Reopen the account before sending." };
 
   const body = JSON.stringify({ from: ADMIN_EMAIL_FROM, to: [email], subject, text: message });
-  // Resend remembers identical requests for 24 hours, including retries after a lost response.
-  const fingerprint = createHash("sha256").update(body).digest("hex");
+  const result = await deliver(key, body, body, false);
+  if (result.error) return { error: result.error };
+  const receipt = z.object({ id: z.uuid() }).safeParse(result.data);
+  return receipt.success ? { id: receipt.data.id } : { error: unconfirmed };
+}
+
+export async function previewGroupEmail(input: EmailAudience) {
+  const session = await requireAuth().catch(() => null);
+  if (!session || !isAdmin(session.uid)) return { error: unauthorized };
+  const parsed = audienceSchema.safeParse(input);
+  if (!parsed.success) return { error: "Check the audience filters." };
   try {
-    const response = await fetch("https://api.resend.com/emails", {
+    const { recipients, ...counts } = await emailAudience(parsed.data);
+    return {
+      ...counts, configured: !!process.env.RESEND_API_KEY?.trim(),
+      recipients: recipients.map(({ uid, expectedEmail }) => ({ uid, expectedEmail })),
+    };
+  } catch {
+    return { error: "Couldn’t load the audience. Try again." };
+  }
+}
+
+function groupMessage(email: string, subject: string, message: string, token?: string) {
+  const base = { from: ADMIN_EMAIL_FROM, to: [email], subject, text: message };
+  if (!token) return base;
+  const url = absoluteSiteUrl(`/api/unsubscribe?token=${token}`);
+  return {
+    ...base,
+    text: `${message}\n\nYou requested Ikigai Finder reminders. Unsubscribe: ${url}\n${company.companyName} ${company.companyAddress}, ${company.companyLocation}`,
+    headers: { "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+  };
+}
+
+export async function sendGroupEmail(input: GroupEmail) {
+  const session = await requireAuth().catch(() => null);
+  if (!session || !isAdmin(session.uid)) return { error: unauthorized };
+  const parsed = groupEmailSchema.safeParse(input);
+  if (!parsed.success) return { error: "Check the audience, subject and message." };
+  const key = process.env.RESEND_API_KEY?.trim();
+  if (!key) return { error: "Email is not configured in this environment." };
+  if (!(await rateLimitAdminEmail()).success) return { error: "Send limit reached. Continue in a minute." };
+
+  const { recipients, audience, subject, message } = parsed.data;
+  const live = await emailAudience(audience, recipients).catch(() => null);
+  if (!live) return { error: "Couldn’t recheck this group. Try again." };
+  const reviewed = new Map(recipients.map(({ uid, expectedEmail }) => [uid, expectedEmail]));
+  const messages = live.recipients.filter(({ uid, expectedEmail }) => reviewed.get(uid) === expectedEmail)
+    .map(({ expectedEmail, token }) => groupMessage(expectedEmail, subject, message, token));
+  if (!messages.length) return { accepted: 0 };
+
+  // Keep the same key if a recipient opts out between a lost response and a retry.
+  // Resend rejects a changed payload for that key instead of sending the others twice.
+  const identity = JSON.stringify([recipients.map((r) => r.expectedEmail).sort(), subject, message]);
+  const result = await deliver(key, JSON.stringify(messages), identity, true);
+  if (result.error) return { error: result.error };
+  const receipt = z.object({ data: z.array(z.object({ id: z.uuid() })).length(messages.length) }).safeParse(result.data);
+  return receipt.success ? { accepted: messages.length } : { error: unconfirmed };
+}
+
+async function deliver(key: string, body: string, identity: string, batch: boolean) {
+  const fingerprint = createHash("sha256").update(identity).digest("hex");
+  try {
+    const response = await fetch(batch ? "https://api.resend.com/emails/batch" : "https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${key}`,
@@ -71,8 +133,7 @@ export async function sendAdminEmail(input: AdminEmailInput) {
     }
     if (response.status === 429) return { error: "Resend’s sending limit was reached. Check your quota before retrying." };
     if (!response.ok) return { error: unconfirmed };
-    const result = z.object({ id: z.uuid() }).safeParse(await response.json());
-    return result.success ? { id: result.data.id } : { error: unconfirmed };
+    return { data: await response.json() as unknown };
   } catch {
     return { error: unconfirmed };
   }

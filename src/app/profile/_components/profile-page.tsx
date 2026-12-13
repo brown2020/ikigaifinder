@@ -1,13 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import ProfileComponent from "@/components/ProfileComponent";
 import ProfileDeleted from "@/components/ProfileDeleted";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Eyebrow } from "@/components/ui/Eyebrow";
+import { journeyReminders } from "@/lib/journeyReminders";
+import { useAuthStore } from "@/zustand/useAuthStore";
 
-export default function ProfilePage(): React.ReactElement {
+type ReminderProps = { reminders: Awaited<ReturnType<typeof journeyReminders>> | null };
+
+export default function ProfilePage({ reminders }: ReminderProps): React.ReactElement {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -24,6 +28,7 @@ export default function ProfilePage(): React.ReactElement {
 
       <div className="space-y-8">
         <ProfileComponent />
+        <ReminderSetting key={reminders?.uid} reminders={reminders} />
 
         <Card className="border-destructive/25" padded>
           <section
@@ -57,5 +62,40 @@ export default function ProfilePage(): React.ReactElement {
         <ProfileDeleted isOpen={isOpen} closeModal={() => setIsOpen(false)} />
       )}
     </div>
+  );
+}
+
+function ReminderSetting({ reminders }: ReminderProps) {
+  const uid = useAuthStore((state) => state.uid);
+  const [enabled, setEnabled] = useState(reminders?.enabled);
+  const [pending, start] = useTransition();
+  const [error, setError] = useState(false);
+  function toggle() {
+    if (!uid || reminders?.uid !== uid) return;
+    start(async () => {
+      setError(false);
+      try {
+        const result = await journeyReminders(!enabled, uid);
+        if (result.unavailable) setError(true);
+        else setEnabled(result.enabled);
+      } catch {
+        setError(true);
+      }
+    });
+  }
+  return (
+    <Card padded>
+      <h2 className="font-display text-xl font-semibold">Email reminders</h2>
+      <p className="mt-1 mb-4 text-sm text-muted-foreground">
+        Get occasional reminders to return to your ikigai based on your activity and progress.
+        These go to your verified sign-in address. Essential account notices are separate.
+      </p>
+      {!reminders || reminders.uid !== uid ? <p>Couldn’t load your preference. Refresh to try again.</p>
+        : reminders.unavailable ? <p>A verified sign-in email is required.</p>
+        : <Button variant="neutral" onClick={toggle} isLoading={pending} loadingText="Saving…">
+          {enabled ? "Turn off reminders" : "Turn on reminders"}
+        </Button>}
+      {error && <p role="alert">Couldn’t update reminders. Refresh and try again.</p>}
+    </Card>
   );
 }

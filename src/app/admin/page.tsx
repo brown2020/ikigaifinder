@@ -9,7 +9,7 @@ import { cardRenderPlan } from "@/lib/cardRenders";
 import { adminGalleryPage } from "@/lib/gallery";
 import type { GalleryFilter } from "@/types";
 import { AdminGate, AdminTabLabel, CurationCard, GalleryOptions, RefreshCards } from "./_components/admin-page";
-import { EmailComposer } from "./_components/AdminEmail";
+import EmailWorkspace from "./_components/GroupEmail";
 import UserDirectory from "./_components/UserDirectory";
 import RenderCards from "./_components/RenderCards";
 import { cardFormats } from "./cardFormats";
@@ -53,7 +53,7 @@ export default async function AdminPage({ searchParams }: Props) {
           ))}
         </nav>
         {active.id === "users" && <UserDirectory />}
-        {active.id === "email" && <EmailComposer />}
+        {active.id === "email" && <EmailWorkspace />}
         {active.id === "gallery" && <Queue {...params} />}
         {active.id === "render" && (
           <Suspense fallback={<p role="status" className="flex items-center gap-2"><Loader2 className="size-5 animate-spin" aria-hidden="true" />Checking card formats…</p>}>

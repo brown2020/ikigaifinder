@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EMAIL_MESSAGE_LIMIT, EMAIL_SUBJECT_LIMIT } from "@/constants/adminEmail";
+import { EMAIL_BATCH_SIZE, EMAIL_MESSAGE_LIMIT, EMAIL_SUBJECT_LIMIT, INACTIVE_DAYS } from "@/constants/adminEmail";
 import { displayStatement, IDEA_LIMIT, normalizeStatement, SHORTLIST_LIMIT } from "@/utils/ikigaiList";
 
 export const adminEmailSchema = z.strictObject({
@@ -8,6 +8,23 @@ export const adminEmailSchema = z.strictObject({
   subject: z.string().max(EMAIL_SUBJECT_LIMIT).regex(/^[^\p{Cc}\u2028\u2029]+$/u).trim().min(1),
   message: z.string().max(EMAIL_MESSAGE_LIMIT).trim().min(1),
 });
+
+const audienceStatus = z.enum(["any", "yes", "no"]);
+export const audienceSchema = z.strictObject({
+  kind: z.enum(["notice", "reminder"]),
+  inactive: z.enum(INACTIVE_DAYS),
+  purpose: audienceStatus,
+  moonshot: audienceStatus,
+  image: audienceStatus,
+  card: audienceStatus,
+  published: audienceStatus,
+});
+export const groupEmailSchema = adminEmailSchema.pick({ subject: true, message: true }).extend({
+  audience: audienceSchema,
+  recipients: z.array(adminEmailSchema.pick({ uid: true, expectedEmail: true })).min(1).max(EMAIL_BATCH_SIZE),
+});
+export type EmailAudience = z.infer<typeof audienceSchema>;
+export type GroupEmail = z.infer<typeof groupEmailSchema>;
 
 export const cardArtworkSchema = z.enum(["saved", "forest", "history", "restored"]);
 export const cardRecoverySchema = z.strictObject({

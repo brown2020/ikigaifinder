@@ -55,6 +55,8 @@ describe("firestore.rules", () => {
   it("denies paths outside the app's collections", async () => {
     await assertFails(setDoc(doc(alice(), "admin/config"), { open: true }));
     await assertFails(getDoc(doc(alice(), "ikigaiUsersExtra/alice")));
+    await assertFails(getDoc(doc(alice(), "_journeyReminders/alice")));
+    await assertFails(setDoc(doc(alice(), "_journeyReminders/alice"), { email: "other@example.org" }));
   });
 
   it("keeps gallery decisions server-only, even for the card owner", async () => {

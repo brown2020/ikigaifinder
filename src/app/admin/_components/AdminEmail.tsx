@@ -170,6 +170,18 @@ function ComposerActions({ delivery, recipient, subject, message, review, setRev
   );
 }
 
+export function EmailFields({ subject, message, setSubject, setMessage }: {
+  subject: string; message: string; setSubject: (value: string) => void; setMessage: (value: string) => void;
+}) {
+  return (
+    <>
+      <Input label="Subject" required maxLength={EMAIL_SUBJECT_LIMIT} value={subject} onChange={(e) => setSubject(e.target.value)} />
+      <Textarea label="Message" required rows={7} className="min-h-40 max-h-80" maxLength={EMAIL_MESSAGE_LIMIT} value={message}
+        helperText="Plain text only. Replies go to the sender." onChange={(e) => setMessage(e.target.value)} />
+    </>
+  );
+}
+
 export function EmailComposer({ initialRecipient, onClose }: {
   initialRecipient?: Recipient; onClose?: () => void;
 }) {
@@ -217,9 +229,7 @@ export function EmailComposer({ initialRecipient, onClose }: {
       ) : (
         <>
           <p className="text-sm text-muted-foreground">For account updates and support only. Don’t include marketing, private reflections or sign-in credentials.</p>
-          <Input label="Subject" required maxLength={EMAIL_SUBJECT_LIMIT} value={subject} onChange={(e) => setSubject(e.target.value)} />
-          <Textarea label="Message" required rows={7} className="min-h-40 max-h-80" maxLength={EMAIL_MESSAGE_LIMIT} value={message}
-            helperText="Plain text only. Replies go to the sender." onChange={(e) => setMessage(e.target.value)} />
+          <EmailFields subject={subject} message={message} setSubject={setSubject} setMessage={setMessage} />
         </>
       )}
       <ComposerActions delivery={delivery} recipient={recipient} subject={subject} message={message}

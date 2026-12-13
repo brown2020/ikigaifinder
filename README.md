@@ -94,15 +94,18 @@ For one card, choose **Re-render card** in **Gallery curation** or **Re-render c
 
 For a batch, choose **Re-render all remaining cards** and confirm **Start updates**. This includes public and private cards across all pages, independent of filters. Keep the tab open to see which card is rendering or saving. **Stop after this card** keeps completed work. The next run skips current cards, including those updated by the original admin renderer. Cards without a statement saved specifically for the card require individual review. Check the final report for any unconfirmed saves. No AI calls are made. Publication, gallery order and valid approvals are preserved. The previous Storage object is retained and its path recorded in the new PNG object's `previousCover` metadata.
 
-### Transactional email
+### Admin email
 
-Open **Admin → Email** (`/admin?view=email`). Search by name, email or exact user ID and select one active account with a verified sign-in address. You can also select **Email** next to an eligible account in **Admin → Users**. Enter a subject and message, then choose **Review email → Send email**.
+Open **Admin → Email** (`/admin?view=email`).
 
-Only use this for account updates and support. Messages are plain text, from `steve@ikigaifinder.ai`. Replies go to that same address through its Google Workspace alias. Firebase sign-in and password reset messages are unchanged.
+- **Group**: choose an essential account notice or an opt-in journey reminder. Start with all users or a preset, then combine status filters. **Preview audience** shows eligible addresses and exclusions. Compose, review and confirm before sending. Leave the tab open until complete. Each recipient gets a separate plain-text email. If sending pauses, check Resend and continue from the same tab; a fresh preview can change batch membership and duplicate earlier sends.
+- **One person**: search by name, email or exact user ID for account updates or support. You can also select **Email** next to an eligible account in **Admin → Users**.
+
+Only active accounts with verified sign-in addresses qualify. Invitations to return or complete steps are reminders, not essential notices. Users opt in under **Profile → Email reminders** and can unsubscribe there or via a reminder. Do not send marketing or include private reflections. Messages come from `steve@ikigaifinder.ai`; replies go to that same address through its Google Workspace alias. Firebase sign-in and password reset messages are unchanged.
 
 1. Verify `ikigaifinder.ai` in [Resend Domains](https://resend.com/domains) using the DNS records Resend provides.
 2. Create a [sending-only API key](https://resend.com/api-keys) restricted to that domain. Set `RESEND_API_KEY` as a sensitive server environment variable in Vercel and redeploy each environment where real sends are intended. Without it, the composer is preview-only.
-3. Test with your own verified account first. A message ID means Resend accepted the request, not that it reached the inbox. Check [Resend Emails](https://resend.com/emails) for delivery status. Identical recipient, subject and body share an idempotency key for 24 hours. There are no automatic retries. The app limits attempts to 10 per minute and does not save draft or sent message content.
+3. Test with your own verified account first. A message ID means Resend accepted the request, not that it reached the inbox. Check [Resend Emails](https://resend.com/emails) for delivery status. Identical reviewed batches (up to 100 addresses), subject and body share an idempotency key for 24 hours. There are no automatic retries. The app allows 10 requests per minute across individual and batch sends and does not save draft or sent message content.
 
 ## Environment variables
 
