@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Mail } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
-import { ADMIN_EMAIL_DOMAIN, ADMIN_EMAIL_FROM, EMAIL_MESSAGE_LIMIT, EMAIL_SUBJECT_LIMIT } from "@/constants/adminEmail";
+import {
+  ADMIN_EMAIL_DOMAIN, ADMIN_EMAIL_FROM, ADMIN_EMAIL_REPLY_TO, EMAIL_MESSAGE_LIMIT, EMAIL_SUBJECT_LIMIT,
+} from "@/constants/adminEmail";
 import { prepareAdminEmail, sendAdminEmail } from "@/lib/adminEmail";
 import type { AdminUserDetail } from "@/types";
 
@@ -77,6 +79,7 @@ function Composer({ uid, email, configured, onClose }: {
       </h2>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm wrap-anywhere">
         <dt className="text-muted-foreground">From</dt><dd>{ADMIN_EMAIL_FROM}</dd>
+        <dt className="text-muted-foreground">Reply-To</dt><dd>{ADMIN_EMAIL_REPLY_TO}</dd>
         <dt className="text-muted-foreground">To</dt><dd>{email}</dd>
       </dl>
       {!configured && <p role="status" className="rounded-xl bg-muted p-3 text-sm">
@@ -94,7 +97,7 @@ function Composer({ uid, email, configured, onClose }: {
           <p className="text-sm text-muted-foreground">For account updates and support only. Don’t include marketing, private reflections or sign-in credentials.</p>
           <Input label="Subject" required maxLength={EMAIL_SUBJECT_LIMIT} value={subject} onChange={(e) => setSubject(e.target.value)} />
           <Textarea label="Message" required rows={7} className="min-h-40 max-h-80" maxLength={EMAIL_MESSAGE_LIMIT} value={message}
-            helperText="Plain text. Replies go to the sender." onChange={(e) => setMessage(e.target.value)} />
+            helperText="Plain text only." onChange={(e) => setMessage(e.target.value)} />
         </>
       )}
       {review && !receipt && configured && <p className="text-sm text-muted-foreground">

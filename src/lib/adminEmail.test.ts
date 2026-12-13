@@ -63,7 +63,7 @@ it("rechecks the live, verified Firebase account at send time", async () => {
 
 it("rejects routing overrides, blank or oversized drafts and multiline subjects", async () => {
   for (const change of [
-    { to: email }, { from: email }, { bcc: email }, { subject: "Update\r\ncc: other@example.org" },
+    { to: email }, { from: email }, { reply_to: email }, { bcc: email }, { subject: "Update\r\ncc: other@example.org" },
     { subject: " " }, { subject: "a".repeat(161) }, { message: " " }, { message: "a".repeat(10001) },
   ]) {
     expect(await sendAdminEmail({ ...draft, ...change })).toHaveProperty("error");
@@ -82,7 +82,8 @@ it("sends one plain-text message from Steve and reuses the same key after a lost
   expect(url).toBe("https://api.resend.com/emails");
   expect(options).toMatchObject({ method: "POST", headers: { Authorization: "Bearer test-only" } });
   expect(JSON.parse(String(options?.body))).toEqual({
-    from: "steve@ikigaifinder.ai", to: [email], subject: draft.subject.trim(), text: draft.message,
+    from: "steve@ikigaifinder.ai", reply_to: "steve@ignitechannel.com",
+    to: [email], subject: draft.subject.trim(), text: draft.message,
   });
   const keys = () => request.mock.calls.map(([, init]) => new Headers(init?.headers).get("Idempotency-Key"));
   expect(keys()[0]).toMatch(/^ikigai-admin\/[a-f0-9]{64}$/);
