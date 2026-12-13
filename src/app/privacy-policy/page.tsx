@@ -66,6 +66,7 @@ const sections = [
       <>
         <p>Vercel hosts the service. Google Firebase handles sign-in, database and file storage, and optional analytics. OpenAI processes generation requests as described above. Providers may process information in the United States or other countries where privacy protections differ from those where you live.</p>
         <p>The site administrator can view account and profile details, sign-in information, your chosen statement and current saved card, even if unpublished, for support and review. The directory does not display questionnaire answers, private reports, steps or check-ins.</p>
+        <p>We use Resend to send individual account updates and support replies to your verified sign-in email. Resend processes your address, the subject, message and delivery information. We don’t use these messages for marketing.</p>
         <p>We may disclose information when required by law or as necessary to protect people, investigate abuse or defend legal rights. If you use an external service to share content, that service handles it under its own policies.</p>
       </>
     ),

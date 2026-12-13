@@ -94,6 +94,14 @@ For one card, choose **Re-render card** in **Gallery curation** or **Re-render c
 
 For a batch, choose **Re-render all remaining cards** and confirm **Start updates**. This includes public and private cards across all pages, independent of filters. Keep the tab open to see which card is rendering or saving. **Stop after this card** keeps completed work. The next run skips current cards, including those updated by the original admin renderer. Cards without a statement saved specifically for the card require individual review. Check the final report for any unconfirmed saves. No AI calls are made. Publication, gallery order and valid approvals are preserved. The previous Storage object is retained and its path recorded in the new PNG object's `previousCover` metadata.
 
+### Transactional email
+
+In **Admin → Users**, open an active account with a verified sign-in address, then select **Email user → Review email → Send email**. Only use this for account updates and support. Messages are plain text, from `steve@ignitechannel.com`, with replies going to the same address. Firebase sign-in and password reset messages are unchanged.
+
+1. Verify `ignitechannel.com` in [Resend Domains](https://resend.com/domains) using the DNS records Resend provides.
+2. Create a [sending-only API key](https://resend.com/api-keys) restricted to that domain. Set `RESEND_API_KEY` as a sensitive server environment variable in Vercel and redeploy each environment where real sends are intended. Without it, the composer is preview-only.
+3. Test with your own verified account first. A message ID means Resend accepted the request, not that it reached the inbox. Check [Resend Emails](https://resend.com/emails) for delivery status. Identical recipient, subject and body share an idempotency key for 24 hours. There are no automatic retries. The app limits attempts to 10 per minute and does not save draft or sent message content.
+
 ## Environment variables
 
 Names only. Copy `env.sample` to `.env.local` and fill values there. There is no `.env.example`.
@@ -101,6 +109,7 @@ Names only. Copy `env.sample` to `.env.local` and fill values there. There is no
 | Name | Purpose |
 | --- | --- |
 | `ADMIN_UID` | Optional server-only Firebase Auth UID; unset or blank disables admin access |
+| `RESEND_API_KEY` | Optional server-only key enabling real transactional sends from the admin directory |
 | `FIREBASE_TYPE` | Admin credential type |
 | `FIREBASE_PROJECT_ID` | Admin project id |
 | `FIREBASE_PRIVATE_KEY_ID` | Admin private key id |

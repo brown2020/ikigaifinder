@@ -1,5 +1,13 @@
 import { z } from "zod";
+import { EMAIL_MESSAGE_LIMIT, EMAIL_SUBJECT_LIMIT } from "@/constants/adminEmail";
 import { displayStatement, IDEA_LIMIT, normalizeStatement, SHORTLIST_LIMIT } from "@/utils/ikigaiList";
+
+export const adminEmailSchema = z.strictObject({
+  uid: z.string().min(1).max(128),
+  expectedEmail: z.email().max(254),
+  subject: z.string().max(EMAIL_SUBJECT_LIMIT).regex(/^[^\p{Cc}\u2028\u2029]+$/u).trim().min(1),
+  message: z.string().max(EMAIL_MESSAGE_LIMIT).trim().min(1),
+});
 
 export const cardArtworkSchema = z.enum(["saved", "forest", "history", "restored"]);
 export const cardRecoverySchema = z.strictObject({
@@ -227,6 +235,7 @@ export function sanitizeInput(input: string): string {
 // ============================================================================
 
 export type GenerateIkigaiInput = z.infer<typeof generateIkigaiSchema>;
+export type AdminEmailInput = z.infer<typeof adminEmailSchema>;
 export type FutureRefinement = z.infer<typeof futureRefinementSchema>;
 export type NextStepSaveInput = z.infer<typeof nextStepSaveSchema>;
 export type GenerateImageInput = z.infer<typeof generateImageSchema>;

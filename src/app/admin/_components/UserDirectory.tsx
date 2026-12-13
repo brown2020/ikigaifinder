@@ -6,6 +6,7 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { fieldClasses } from "@/components/ui/styles";
 import type { AdminUser, AdminUserDetail, AdminUserPage } from "@/types";
 import { cardFormats } from "../cardFormats";
+import AdminEmail from "./AdminEmail";
 
 const defaults = { source: "auth", q: "", sort: "signup-desc", complete: "any", published: "any", format: "all" };
 const choices = { any: "Any", yes: "Yes", no: "No" };
@@ -167,6 +168,7 @@ function UserDialog({ uid, onClose }: { uid: string; onClose: () => void }) {
       {!error && !data && <p role="status">Loading account…</p>}
       {data && (
         <>
+          <AdminEmail user={data} />
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             {Object.entries({
               UID: uid, Status: data.state, Email: data.email,

@@ -1,5 +1,5 @@
 /**
- * Per-user AI quotas. Production counts in Firestore so every instance shares
+ * Request quotas. Production counts in Firestore so every instance shares
  * one window. Unit tests keep the in-memory counter.
  */
 import { adminDb } from "@/firebase/firebaseAdmin";
@@ -173,6 +173,10 @@ export async function rateLimitAI(userId: string): Promise<RateLimitResult> {
 /** Rate limit for image generation. */
 export async function rateLimitImageGen(userId: string): Promise<RateLimitResult> {
   return enforce(`img:${userId}`, IMAGE_LIMIT);
+}
+
+export async function rateLimitAdminEmail(): Promise<RateLimitResult> {
+  return enforce("admin-email", { limit: 10, windowMs: 60_000 });
 }
 
 /**
