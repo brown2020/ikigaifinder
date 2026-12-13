@@ -21,7 +21,7 @@ Help a person move from "I don't know what my purpose is" to **a small set of co
 ### Core workflows
 
 1. **Reflect** — answer a multi-step questionnaire about loves, skills, what the world needs, and what one could be paid for. No account is needed to start; answers stay on the device.
-2. **Sign in** — Google, email/password, or email-link ("magic link") via Firebase Auth, asked for when the visitor wants to see ideas. Guest answers carry into the account.
+2. **Sign in and verify** — Google, email/password, or email-link ("magic link") via Firebase Auth, asked for when the visitor wants to see ideas. Guest answers carry into the account. Accounts Firebase already marks verified skip the email prompt.
 3. **Generate** — OpenAI (`gpt-6.1-sol`) streams three possible futures in one request, beginning with a personal observation connecting the answers.
 4. **Choose** — the user selects a preferred statement, saved to their profile.
 5. **Illustrate** — generate an AI cover image (OpenAI `gpt-image-2.5-flare`), stored in Firebase Storage.
@@ -47,6 +47,8 @@ The quick path is **Discover → Imagine → Choose → Live it**. Visitors star
 ### Current feature inventory
 
 - **Auth:** Firebase email/password, Google, and email-link sign-in; httpOnly server **session cookie** minted at `POST /api/auth/session` and cleared at `DELETE`. Only the configured admin sees **Admin** in the account menu. The session response supplies a display flag, never authorization.
+- **Verification:** Password signup sends a Firebase link through Resend (Firebase delivery when no key is configured). The verification screen checks automatically and on request, resumes pending ideas, and offers resend and Firebase-verified address correction. Existing unverified accounts see a dashboard banner and retain saved work, private saves, unpublishing and account deletion. New AI requests and publishing or changing public cards require a live Firebase Auth verification check. Client Firestore writes cannot publish or replace public content; generated Storage files are create-only for clients.
+- **Verification reminders:** Admin → Users shows verification status and filters. Counts and percentages cover sign-in addresses matching other filters, before pagination. Review one active unverified account or the current page (up to 100), then confirm a fixed message with individual Firebase links. Server-side quotas and fresh address checks apply. This is separate from the verified-only admin composer and journey reminder opt-in.
 - **Questionnaire:** four parts (one per circle) driven by `src/constants/questions.ts`, deep-linkable via `?step=1-4`, saved on every step.
 - **Quick reflection:** `/ikigai-finder/quick` shows one prompt at a time. A watercolor map fills with excerpts from the person's own words. After four answers, they can explore Passion, Mission, Vocation, and Profession as pairs of answers with imagination prompts, or edit any answer. This map works without an account or AI call and is separate from the report's generated keywords. Returning visitors resume at the first unfinished prompt or the completed map.
 - **Ikigai generation:** server action `src/lib/generateIkigai.ts` (`TEXT_MODEL` in `src/constants/ai.ts`, low reasoning effort) using structured output (Zod schema, `Output.array`), streamed per completed statement via `@ai-sdk/rsc`, with validation, sanitization, rate limiting, and an "avoid these" list so "Generate more" returns new angles. Users can steer with guidance and edit the chosen statement's wording.
@@ -78,7 +80,7 @@ The quick path is **Discover → Imagine → Choose → Live it**. Visitors star
 
 ### Current user flows
 
-- **New user:** landing → quick reflection and map (or full questionnaire) → sign in → generate → select → insights → optional card and sharing.
+- **New user:** landing → quick reflection and map (or full questionnaire) → sign in → verify if needed → generate → select → insights → optional card and sharing.
 - **Returning user:** dashboard → existing ikigai (answers/selection restored from Firestore via default-merge) → regenerate or re-illustrate.
 - **Visitor (unauthenticated):** opens a shared `/ikigai/[id]` page; protected routes redirect to `/` with a `redirect` query param.
 

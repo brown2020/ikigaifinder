@@ -86,6 +86,7 @@ env.sample                    # Required environment variables (copy to .env.loc
 ## Key app features that exist today
 
 - Email/password, Google, and email-link ("magic link") sign-in (Firebase Auth). Google is never offered inside the React Native app (`isReactNativeWebView()` in `src/utils/platform.ts` checks the injected `window.ReactNativeWebView`, which also covers iPad, whose webview reports a Mac user agent).
+- `src/lib/auth/verified-email.ts` checks live Firebase Auth status before AI and public card writes. Keep existing results, private saves, unpublish and deletion available. `src/lib/verificationEmail.ts` sends fixed verification links only (self-service or admin-reviewed reminders). Never return links to the caller, log them or let the normal composer target unverified addresses. Mock providers in tests. Roll out both Firebase rules files with publication changes.
 - Complete in-app account deletion from `/profile`: `DELETE /api/account` verifies a fresh ID token and deletes both Storage prefixes, both Firestore trees, and the Auth user last; it is never refused and is safe to retry.
 - Four-part ikigai questionnaire (`src/constants/questions.ts`); section/question ids are persisted, and titles/labels always come from code.
 - Streaming OpenAI generation of three possible futures with a shared observation, titles, statements, reasons and everyday moments. Older statements have no `future` metadata. Scores remain available for comparison and insights.

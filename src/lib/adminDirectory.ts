@@ -2,7 +2,8 @@ import "server-only";
 import type { UserRecord } from "firebase-admin/auth";
 import type { DocumentData, QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { adminAuth, adminDb } from "@/firebase/firebaseAdmin";
-import type { AdminUser, AdminUserDetail } from "@/types";
+import { verificationAddressSchema } from "@/lib/validation";
+import type { AdminUserDetail, AdminUserPage } from "@/types";
 import { cardFileInfo } from "@/utils/cardFile";
 import { savedCoverPath } from "@/utils/storageUrl";
 
@@ -14,16 +15,20 @@ const summaryFields = [
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const time = (value?: string) => value && Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
 type Identity = Pick<UserRecord, "uid" | "displayName" | "email" | "emailVerified" | "disabled" | "metadata">;
+type DirectoryUser = AdminUserPage["users"][number];
 
-function summary(uid: string, account?: Identity, root?: DocumentData, profile?: DocumentData, card?: DocumentData): AdminUser {
+function summary(uid: string, account?: Identity, root?: DocumentData, profile?: DocumentData, card?: DocumentData): DirectoryUser {
   const image = savedCoverPath(uid, card?.ikigaiCoverImage);
+  // Saved addresses are searchable, but only a live Auth address has verification status.
+  const signInEmail = verificationAddressSchema.safeParse(account?.email).data ?? null;
   return {
     uid,
     name: [text(profile?.firstName), text(profile?.lastName)].filter(Boolean).join(" ") ||
       text(profile?.displayName) || text(root?.selectedName) || text(account?.displayName) ||
       text(root?.authDisplayName) || text(root?.displayName) || "Unnamed account",
     email: account?.email || text(root?.authEmail) || text(root?.email) || text(profile?.email),
-    emailVerified: !!account?.email && account.emailVerified === true,
+    signInEmail,
+    emailVerified: !!signInEmail && account?.emailVerified === true,
     signup: time(account?.metadata.creationTime),
     login: time(account?.metadata.lastSignInTime) ??
       (typeof root?.lastSignIn?.toMillis === "function" ? root.lastSignIn.toMillis() : null),
@@ -81,7 +86,7 @@ export async function galleryOwners(uids: string[]) {
 async function readDirectory() {
   const [accounts, roots] = await Promise.all([identities(), userRoots()]);
   const ids = [...new Set([...accounts.keys(), ...roots.keys()])];
-  const users: AdminUser[] = [];
+  const users: DirectoryUser[] = [];
   const valid = ids.filter((uid) => !uid.includes("/"));
   for (const uid of accounts.keys()) {
     if (uid.includes("/")) users.push(summary(uid, accounts.get(uid)));
@@ -117,7 +122,7 @@ export async function directorySnapshot(refresh: boolean) {
   return snapshot;
 }
 
-export async function directoryDetail(uid: string): Promise<AdminUserDetail | null> {
+export async function directoryDetail(uid: string): Promise<(AdminUserDetail & DirectoryUser) | null> {
   const [accounts, [root, settings, journey]] = await Promise.all([
     adminAuth.getUsers([{ uid }]),
     uid.includes("/") ? [] : adminDb.getAll(adminDb.doc(`ikigaiUsers/${uid}`), ...refs(uid), {

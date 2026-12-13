@@ -9,6 +9,7 @@ export const directoryQuery = z.strictObject({
   sort: z.enum(["signup-desc", "signup-asc", "login-desc", "login-asc"]).default("signup-desc"),
   complete: status,
   published: status,
+  verified: status,
   format: z.enum(["all", "current", "legacy"]).default("all"),
   cursor: z.string().min(1).max(2048).optional(),
   refresh: z.boolean().default(false),
@@ -19,10 +20,10 @@ const cursorSchema = z.object({ key: z.string(), time: z.number().nullable(), ui
 const matches = (filter: string, value: boolean) => filter === "any" || (filter === "yes") === value;
 
 export function directoryResults(
-  records: AdminUser[], input: z.infer<typeof directoryQuery>
-): Pick<AdminUserPage, "users" | "total" | "matching" | "next"> | null {
-  const { q, source, sort, complete, published, format, cursor } = input;
-  const key = createHash("sha256").update(JSON.stringify([q, source, sort, complete, published, format])).digest("hex");
+  records: AdminUserPage["users"], input: z.infer<typeof directoryQuery>
+): Omit<AdminUserPage, "synced" | "stale"> | null {
+  const { q, source, sort, complete, published, verified, format, cursor } = input;
+  const key = createHash("sha256").update(JSON.stringify([q, source, sort, complete, published, verified, format])).digest("hex");
   const field = sort.startsWith("signup") ? "signup" : "login";
   const direction = sort.endsWith("asc") ? 1 : -1;
   const prefix = normalize(q);
@@ -34,12 +35,18 @@ export function directoryResults(
     if (time === null) return -1;
     return (value - time) * direction;
   };
+  const verification = { verified: 0, unverified: 0 };
   const filtered = rows.filter((user) => {
     if (format !== "all" && user.cardFormat !== format) return false;
     if (!matches(complete, user.statementSaved && user.imageSaved) || !matches(published, user.published)) return false;
-    if (!prefix || user.uid === q || normalize(user.email).startsWith(prefix)) return true;
-    const name = normalize(user.name);
-    return name.startsWith(prefix) || name.split(/\s+/).some((part) => part.startsWith(prefix));
+    if (prefix && user.uid !== q && !normalize(user.email).startsWith(prefix)) {
+      const name = normalize(user.name);
+      if (!name.startsWith(prefix) && !name.split(/\s+/).some((part) => part.startsWith(prefix))) return false;
+    }
+    if (user.state === "Auth account missing" || !user.signInEmail) return verified === "any";
+    // Count before applying the verification filter and pagination to keep the denominator stable.
+    verification[user.emailVerified ? "verified" : "unverified"]++;
+    return matches(verified, user.emailVerified);
   }).sort((a, b) => compare(a, b[field], b.uid));
 
   let start = 0;
@@ -57,5 +64,5 @@ export function directoryResults(
   const last = users.at(-1);
   const next = last && start + users.length < filtered.length
     ? Buffer.from(JSON.stringify({ key, time: last[field], uid: last.uid })).toString("base64url") : null;
-  return { users, total: rows.length, matching: filtered.length, next };
+  return { users, total: rows.length, matching: filtered.length, verification, next };
 }

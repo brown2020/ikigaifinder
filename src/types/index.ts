@@ -267,9 +267,10 @@ export interface AdminUserDetail extends AdminUser {
 }
 
 export interface AdminUserPage {
-  users: AdminUser[];
+  users: (AdminUser & { signInEmail: string | null })[];
   total: number;
   matching: number;
+  verification: { verified: number; unverified: number };
   next: string | null;
   synced: number;
   stale: boolean;

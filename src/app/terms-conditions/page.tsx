@@ -26,7 +26,7 @@ const sections = [
     title: "Eligibility and your account",
     content: (
       <>
-        <p>You must be at least 18 and legally able to enter this agreement. You can start a reflection without an account. Sign in to generate ideas and images or save work to an account. The service is currently free. We may limit requests, especially for AI features, to manage capacity and prevent abuse.</p>
+        <p>You must be at least 18 and legally able to enter this agreement. You can start a reflection without an account. Sign in to save work. A verified sign-in email is required to generate ideas, insights or images and to publish or update a public card. The service is currently free. We may limit requests, especially for AI features, to manage capacity and prevent abuse.</p>
         <p>Use accurate account information. Keep your password and email sign-in links private, and do not share your account. If you think someone has accessed it without permission, <a className={textLinkClasses} href="#contact">contact us</a> promptly. Our <Link className={textLinkClasses} href="/privacy-policy">Privacy Policy</Link> explains how we handle your information and the choices you have.</p>
       </>
     ),

@@ -82,6 +82,14 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Deploy `firestore.rules` and `storage.rules` with the Firebase CLI when those files change. The website deploy does not publish rules.
 
+### Email verification
+
+Password signup sends a Firebase verification link through Resend. Allow the canonical site domain (`NEXT_PUBLIC_BASE_URL`, default `ikigaifinder.ai`) under Firebase Authentication → Authorized domains. Firebase handles the link and offers a return to `/dashboard`. Keep the original tab open to resume generation automatically. If `RESEND_API_KEY` is absent, self-service uses Firebase’s built-in email instead. A failed Resend request never triggers a second provider. Address corrections use Firebase’s verify-before-update flow; sign in again if required.
+
+Everyone can answer questions. Signed-in users can access saved work, save private cards, unpublish and delete their account. The server checks the current Firebase Auth record before new AI requests and publication, including changes to a public card. Google and email-link users already verified by Firebase need no extra step. Deploy both Firestore and Storage rules alongside this release: publication goes through the server, and client card uploads use a new object for every save.
+
+In **Admin → Users**, filter by **Sign-in email**. Counts and percentages cover valid Auth emails matching the other filters across pages. Review one account or up to 100 on the current page and confirm to send only the fixed verification message. This requires Resend, is separate from optional journey reminders and never enables custom messages to unverified users. The server checks active accounts and addresses again. Limits per account: one request per minute, five self-service attempts and one admin reminder per 24 hours. Self-service also has a shared 30/minute limit; admin batches share the admin email limit. Failed attempts can count toward limits.
+
 ### Admin and gallery
 
 Set `ADMIN_UID` on the server for each intended deployment, then redeploy. Sign in as that Firebase user and open **Account menu → Admin** or **My ikigai → Admin**. The directory checks the session on every request. A cold load or **Refresh users** scans Auth and Firestore user roots, then reads profile and journey fields in bounded batches. Cost scales with user count. Each server instance reuses only summaries for five minutes; a failed refresh can show a labeled stale snapshot up to 15 minutes old. Detail and card preview requests always read live data. No directory backfill or custom indexes are needed.
@@ -116,7 +124,7 @@ Names only. Copy `env.sample` to `.env.local` and fill values there. There is no
 | Name | Purpose |
 | --- | --- |
 | `ADMIN_UID` | Optional server-only Firebase Auth UID; unset or blank disables admin access |
-| `RESEND_API_KEY` | Optional server-only key enabling real transactional sends from the admin directory |
+| `RESEND_API_KEY` | Server-only key for branded verification emails, admin verification reminders and other admin mail |
 | `FIREBASE_TYPE` | Admin credential type |
 | `FIREBASE_PROJECT_ID` | Admin project id |
 | `FIREBASE_PRIVATE_KEY_ID` | Admin private key id |
