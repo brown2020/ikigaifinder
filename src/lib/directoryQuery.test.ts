@@ -4,7 +4,7 @@ import type { AdminUser } from "@/types";
 
 function user(uid: string, props: Partial<AdminUser> = {}): AdminUser {
   return {
-    uid, name: "", email: "", state: "Active", signup: null, login: null,
+    uid, name: "", email: "", emailVerified: false, state: "Active", signup: null, login: null,
     statementSaved: false, imageSaved: false, cardFormat: null, published: false, ...props,
   };
 }

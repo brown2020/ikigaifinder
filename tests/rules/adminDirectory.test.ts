@@ -6,7 +6,7 @@ import { GET } from "@/app/api/admin/users/[uid]/cover/route";
 const { session, accounts, read, list } = vi.hoisted(() => ({
   session: { uid: null as string | null },
   accounts: [
-    { uid: "new", metadata: {}, providerData: [] },
+    { uid: "new", emailVerified: true, metadata: {}, providerData: [] },
     {
       uid: "sam", email: "sam@example.org", emailVerified: true, disabled: true,
       metadata: { creationTime: "2026-01-10" }, providerData: [{ providerId: "google.com" }],
@@ -36,6 +36,7 @@ beforeAll(async () => {
   vi.stubEnv("ADMIN_UID", "admin");
   list.mockImplementation(async (_size, token) => token ? { users: [accounts[1]] } : { users: [accounts[0]], pageToken: "more" });
   await adminDb.doc("ikigaiUsers/former").set({ authDisplayName: "Pat" });
+  await adminDb.doc("ikigaiUsers/new/settings/profile").set({ profile: { email: "fallback@example.org" } });
   await adminDb.doc("ikigaiUsers/sam/settings/profile").set({
     profile: { firstName: "Sam", lastName: "Smith", contactEmail: "work@example.com", answers: ["private"] },
   });
@@ -68,9 +69,12 @@ it("joins paged Auth accounts with private summaries, reads details on demand an
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   const page = await response.json();
   expect(page).toMatchObject({ total: 2, users: [
-    { name: "Sam Smith", state: "Disabled", statementSaved: true, imageSaved: true, cardFormat: "legacy", published: false },
-    { uid: "new", statementSaved: false, cardFormat: null },
+    { name: "Sam Smith", state: "Disabled", emailVerified: true, statementSaved: true, imageSaved: true, cardFormat: "legacy", published: false },
+    { uid: "new", email: "fallback@example.org", emailVerified: false, statementSaved: false, cardFormat: null },
   ] });
+  expect(await (await request({ q: "sam@" })).json()).toMatchObject({
+    matching: 1, users: [{ uid: "sam", email: "sam@example.org", emailVerified: true, state: "Disabled" }],
+  });
   expect(await (await request({ format: "legacy", published: "no" })).json()).toMatchObject({
     matching: 1, users: [{ uid: "sam" }],
   });

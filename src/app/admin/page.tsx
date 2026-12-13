@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Loader2 } from "lucide-react";
+import { Images, Loader2, Mail, RefreshCw, Users } from "lucide-react";
 import { redirect } from "next/navigation";
 import { ButtonLink } from "@/components/ui/Button";
 import { Eyebrow } from "@/components/ui/Eyebrow";
@@ -9,6 +9,7 @@ import { cardRenderPlan } from "@/lib/cardRenders";
 import { adminGalleryPage } from "@/lib/gallery";
 import type { GalleryFilter } from "@/types";
 import { AdminGate, AdminTabLabel, CurationCard, GalleryOptions, RefreshCards } from "./_components/admin-page";
+import { EmailComposer } from "./_components/AdminEmail";
 import UserDirectory from "./_components/UserDirectory";
 import RenderCards from "./_components/RenderCards";
 import { cardFormats } from "./cardFormats";
@@ -16,7 +17,12 @@ import { cardFormats } from "./cardFormats";
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
 export const maxDuration = 300;
 
-const tabs = [["users", "Users"], ["gallery", "Gallery curation"], ["render", "Re-render cards"]] as const;
+const tabs = [
+  { id: "users", label: "Users", title: "User directory", icon: Users },
+  { id: "email", label: "Email", title: "Compose email", icon: Mail },
+  { id: "gallery", label: "Gallery curation", title: "Gallery curation", icon: Images },
+  { id: "render", label: "Re-render cards", title: "Re-render cards", icon: RefreshCw },
+] as const;
 const filters = [
   ["published", "All published"], ["candidates", "Not in gallery"], ["featured", "In gallery"],
   ["unpublished", "Unpublished"], ["all", "All saved cards"],
@@ -29,26 +35,27 @@ export default async function AdminPage({ searchParams }: Props) {
   const uid = await adminSession();
   if (!uid) redirect("/");
   const params = await searchParams;
-  const active = params.view === "render" ? "render" :
-    ["gallery", "pending", "featured", "submitted"].includes(params.view ?? "") ? "gallery" : "users";
+  const view = ["pending", "featured", "submitted"].includes(params.view ?? "") ? "gallery" : params.view;
+  const active = tabs.find(({ id }) => id === view) ?? tabs[0];
   return (
     <AdminGate uid={uid}>
       <section className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8">
         <Eyebrow>Admin</Eyebrow>
-        <h1 className="mt-3 font-display text-4xl font-semibold">
-          {active === "users" ? "User directory" : active === "gallery" ? "Gallery curation" : "Re-render cards"}
-        </h1>
-        <nav aria-label="Admin" className="my-7 flex flex-wrap gap-2">
-          {tabs.map(([id, label]) => (
+        <h1 className="mt-3 font-display text-4xl font-semibold">{active.title}</h1>
+        <nav aria-label="Admin" className="my-7 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          {tabs.map(({ id, label, icon: Icon }) => (
             <ButtonLink key={id} size="sm" prefetch={false} href={`/admin?view=${id}`}
-              aria-current={active === id ? "page" : undefined} variant={active === id ? "primary" : "neutral"}>
+              className="h-auto min-h-11 px-2 py-2 text-center whitespace-normal sm:px-4"
+              aria-current={active.id === id ? "page" : undefined} variant={active.id === id ? "primary" : "neutral"}>
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
               <AdminTabLabel label={label} />
             </ButtonLink>
           ))}
         </nav>
-        {active === "users" && <UserDirectory />}
-        {active === "gallery" && <Queue {...params} />}
-        {active === "render" && (
+        {active.id === "users" && <UserDirectory />}
+        {active.id === "email" && <EmailComposer />}
+        {active.id === "gallery" && <Queue {...params} />}
+        {active.id === "render" && (
           <Suspense fallback={<p role="status" className="flex items-center gap-2"><Loader2 className="size-5 animate-spin" aria-hidden="true" />Checking card formats…</p>}>
             <RenderPlan />
           </Suspense>

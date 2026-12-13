@@ -246,6 +246,7 @@ export interface AdminUser {
   uid: string;
   name: string;
   email: string;
+  emailVerified: boolean;
   state: "Active" | "Disabled" | "Auth account missing";
   signup: number | null;
   login: number | null;
@@ -256,7 +257,6 @@ export interface AdminUser {
 }
 
 export interface AdminUserDetail extends AdminUser {
-  emailVerified: boolean;
   providers: string[];
   title: string;
   organization: string;

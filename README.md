@@ -96,7 +96,9 @@ For a batch, choose **Re-render all remaining cards** and confirm **Start update
 
 ### Transactional email
 
-In **Admin → Users**, open an active account with a verified sign-in address, then select **Email user → Review email → Send email**. Only use this for account updates and support. Messages are plain text, from `steve@ikigaifinder.ai`. Replies go to that same address through its Google Workspace alias. Firebase sign-in and password reset messages are unchanged.
+Open **Admin → Email** (`/admin?view=email`). Search by name, email or exact user ID and select one active account with a verified sign-in address. You can also select **Email** next to an eligible account in **Admin → Users**. Enter a subject and message, then choose **Review email → Send email**.
+
+Only use this for account updates and support. Messages are plain text, from `steve@ikigaifinder.ai`. Replies go to that same address through its Google Workspace alias. Firebase sign-in and password reset messages are unchanged.
 
 1. Verify `ikigaifinder.ai` in [Resend Domains](https://resend.com/domains) using the DNS records Resend provides.
 2. Create a [sending-only API key](https://resend.com/api-keys) restricted to that domain. Set `RESEND_API_KEY` as a sensitive server environment variable in Vercel and redeploy each environment where real sends are intended. Without it, the composer is preview-only.

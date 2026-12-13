@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { fieldClasses } from "@/components/ui/styles";
+import { useDirectoryRequest } from "@/hooks/use-directory-request";
 import type { AdminUser, AdminUserDetail, AdminUserPage } from "@/types";
 import { cardFormats } from "../cardFormats";
 import AdminEmail from "./AdminEmail";
@@ -74,33 +75,6 @@ export default function UserDirectory() {
   );
 }
 
-function useDirectoryRequest<T>(body: string, delay = 0) {
-  const [result, setResult] = useState<{ data?: T; error?: string }>({});
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      try {
-        const response = await fetch("/api/admin/users", {
-          method: "POST", signal: controller.signal, headers: { "Content-Type": "application/json" }, body,
-        });
-        if (controller.signal.aborted) return;
-        if (response.status === 403) {
-          window.location.replace("/");
-          return;
-        }
-        if (!response.ok) throw new Error();
-        const data: T = await response.json();
-        if (!controller.signal.aborted) setResult({ data });
-      } catch {
-        if (!controller.signal.aborted) setResult({ error: "Couldn’t load these records. Try again or refresh users." });
-      }
-    }, delay);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [body, delay, attempt]);
-  return { ...result, retry: () => { setResult({}); setAttempt((n) => n + 1); } };
-}
-
 function Results({ params, page, onPage }: { params: string; page: number; onPage: (cursor?: string) => void }) {
   const { data, error, retry } = useDirectoryRequest<AdminUserPage>(params, 300);
   const [selected, setSelected] = useState<string>();
@@ -116,18 +90,23 @@ function Results({ params, page, onPage }: { params: string; page: number; onPag
       <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
         {!data.users.length && <p className="p-5">No users in this view.</p>}
         {data.users.map((user) => (
-          <button key={user.uid} type="button" onClick={() => setSelected(user.uid)} aria-haspopup="dialog"
-            className="grid w-full gap-3 p-5 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:grid-cols-[2fr_2fr_1fr] md:items-center">
-            <span className="wrap-anywhere">
-              <strong className="block">{user.name}</strong>
-              {user.email}
-              <span className="block text-xs text-muted-foreground">{user.uid}</span>
-            </span>
-            <span className="text-muted-foreground">
-              Joined: {date(user.signup)}<br />Last login: {date(user.login)}
-            </span>
-            <Progress user={user} />
-          </button>
+          <div key={user.uid} className="flex flex-col sm:flex-row sm:items-center">
+            <button type="button" onClick={() => setSelected(user.uid)} aria-haspopup="dialog"
+              className="grid min-w-0 grow gap-3 p-5 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:grid-cols-[2fr_2fr_1fr] md:items-center">
+              <span className="wrap-anywhere">
+                <strong className="block">{user.name}</strong>
+                {user.email}
+                <span className="block text-xs text-muted-foreground">{user.uid}</span>
+              </span>
+              <span className="text-muted-foreground">
+                Joined: {date(user.signup)}<br />Last login: {date(user.login)}
+              </span>
+              <Progress user={user} />
+            </button>
+            <div className="px-5 pb-4 sm:w-40 sm:shrink-0 sm:pb-0">
+              <AdminEmail user={user} compact />
+            </div>
+          </div>
         ))}
       </div>
       <div className="mt-5 flex items-center justify-between gap-2">

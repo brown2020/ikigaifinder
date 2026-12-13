@@ -13,7 +13,7 @@ const summaryFields = [
 ];
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const time = (value?: string) => value && Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
-type Identity = Pick<UserRecord, "uid" | "displayName" | "email" | "disabled" | "metadata">;
+type Identity = Pick<UserRecord, "uid" | "displayName" | "email" | "emailVerified" | "disabled" | "metadata">;
 
 function summary(uid: string, account?: Identity, root?: DocumentData, profile?: DocumentData, card?: DocumentData): AdminUser {
   const image = savedCoverPath(uid, card?.ikigaiCoverImage);
@@ -23,6 +23,7 @@ function summary(uid: string, account?: Identity, root?: DocumentData, profile?:
       text(profile?.displayName) || text(root?.selectedName) || text(account?.displayName) ||
       text(root?.authDisplayName) || text(root?.displayName) || "Unnamed account",
     email: account?.email || text(root?.authEmail) || text(root?.email) || text(profile?.email),
+    emailVerified: !!account?.email && account.emailVerified === true,
     signup: time(account?.metadata.creationTime),
     login: time(account?.metadata.lastSignInTime) ??
       (typeof root?.lastSignIn?.toMillis === "function" ? root.lastSignIn.toMillis() : null),
@@ -39,8 +40,8 @@ async function identities() {
   let token: string | undefined;
   do {
     const page = await adminAuth.listUsers(1000, token);
-    for (const { uid, displayName, email, disabled, metadata } of page.users) {
-      accounts.set(uid, { uid, displayName, email, disabled, metadata });
+    for (const { uid, displayName, email, emailVerified, disabled, metadata } of page.users) {
+      accounts.set(uid, { uid, displayName, email, emailVerified, disabled, metadata });
     }
     token = page.pageToken;
   } while (token);
@@ -129,7 +130,6 @@ export async function directoryDetail(uid: string): Promise<AdminUserDetail | nu
   const card = journey?.data();
   return {
     ...summary(uid, account, root?.data(), profile, card),
-    emailVerified: account?.emailVerified ?? false,
     providers: account?.providerData.map((provider) => provider.providerId) ?? [],
     title: text(profile?.title), organization: text(profile?.organization),
     location: text(profile?.location), contactEmail: text(profile?.contactEmail),
