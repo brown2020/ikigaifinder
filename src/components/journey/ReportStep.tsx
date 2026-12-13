@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Compass, Palette, RotateCw, Sprout } from "lucide-react";
+import { VerificationBanner, VerificationButton } from "@/components/auth/EmailVerification";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Eyebrow } from "@/components/ui/Eyebrow";
@@ -10,7 +11,7 @@ import IkigaiDiagram from "@/components/ikigai/IkigaiDiagram";
 import ScoreBars from "@/components/ikigai/ScoreBars";
 import { IKIGAI_CIRCLES } from "@/constants/ikigai";
 import { generateIkigaiReport } from "@/lib/generateReport";
-import { useIkigaiStore } from "@/zustand";
+import { useAuthStore, useIkigaiStore } from "@/zustand";
 import MyPurpose from "./MyPurpose";
 import { hasCurrentReport } from "@/utils/journey";
 import { toQuestionSections } from "@/utils/promptUtils";
@@ -30,6 +31,7 @@ function ReportSkeleton() {
 }
 
 export default function ReportStep(): React.ReactElement {
+  const verified = useAuthStore((s) => s.authEmailVerified);
   const ikigai = useIkigaiStore((s) => s.ikigaiData);
   const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
   const selected = ikigai.ikigaiSelected;
@@ -57,10 +59,10 @@ export default function ReportStep(): React.ReactElement {
   }, [ikigai.answers, selected, updateIkigai]);
 
   useEffect(() => {
-    if (autoStarted.current || report || !selected) return;
+    if (!verified || autoStarted.current || report || !selected) return;
     autoStarted.current = true;
     void write();
-  }, [report, selected, write]);
+  }, [verified, report, selected, write]);
 
   if (!selected) {
     return (
@@ -78,6 +80,7 @@ export default function ReportStep(): React.ReactElement {
   return (
     <div className="mx-auto w-full max-w-6xl px-5 pb-16 pt-6 sm:px-8">
       <JourneyProgress current="report" />
+      {!report && <VerificationBanner />}
 
       <div className="mt-7 grid items-center gap-6 md:grid-cols-[1.25fr_1fr] lg:gap-12">
         <MyPurpose ikigai={ikigai} />
@@ -160,7 +163,7 @@ export default function ReportStep(): React.ReactElement {
               </ul>
             </section>
 
-            <Button
+            {verified ? <Button
               variant="ghost"
               size="sm"
               onClick={write}
@@ -169,7 +172,7 @@ export default function ReportStep(): React.ReactElement {
               leftIcon={<RotateCw className="size-4" aria-hidden="true" />}
             >
               Rewrite insights
-            </Button>
+            </Button> : <VerificationButton>Verify to rewrite insights</VerificationButton>}
           </div>
         </details>
       )}

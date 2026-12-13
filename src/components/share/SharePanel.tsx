@@ -10,6 +10,9 @@ import {
   LinkedinShareButton,
 } from "react-share";
 import { Button } from "@/components/ui/Button";
+import { VerificationButton } from "@/components/auth/EmailVerification";
+import { useAuthStore } from "@/zustand/useAuthStore";
+import { useIkigaiStore } from "@/zustand/useIkigaiStore";
 import { publicationStatus } from "@/lib/galleryActions";
 import { absoluteSiteUrl } from "@/utils/siteUrl";
 import { downloadImage } from "@/utils/downloadImage";
@@ -29,6 +32,7 @@ const socialClass =
   "inline-flex h-10 items-center justify-center rounded-full border border-border-strong bg-card px-4 text-sm font-medium transition-colors hover:bg-muted disabled:opacity-40";
 
 export default function SharePanel({ userId, coverImage, initialSharable, onSharableChange, className }: SharePanelProps) {
+  const verified = useAuthStore((s) => s.uid === userId && s.authEmailVerified);
   const [sharable, setSharable] = useState(initialSharable);
   const [updating, setUpdating] = useState(false);
   const toggling = useRef(false);
@@ -36,6 +40,12 @@ export default function SharePanel({ userId, coverImage, initialSharable, onShar
   const [copied, setCopied] = useState(false);
   // The canonical origin renders the same text on the server and in the browser.
   const url = absoluteSiteUrl(`/ikigai/${userId}`);
+
+  const recordPublication = (published: boolean) => {
+    setSharable(published);
+    useIkigaiStore.getState().recordPublication(userId, published);
+    onSharableChange?.(published);
+  };
 
   const toggle = async () => {
     if (toggling.current) return;
@@ -54,14 +64,12 @@ export default function SharePanel({ userId, coverImage, initialSharable, onShar
         return;
       }
       if (!res.ok) throw new Error(String(res.status));
-      setSharable(next);
-      onSharableChange?.(next);
+      recordPublication(next);
       toast.success(next ? "Page published" : "Page unpublished");
     } catch {
       const status = await publicationStatus(userId).catch(() => null);
       if (status && status.coverImage === coverImage) {
-        setSharable(status.sharable);
-        onSharableChange?.(status.sharable);
+        recordPublication(status.sharable);
         if (status.sharable === next) return;
       }
       toast.error("We couldn't confirm the change. Refresh to check your page.");
@@ -118,9 +126,9 @@ export default function SharePanel({ userId, coverImage, initialSharable, onShar
         </div>
       </div>
 
-      {!sharable && (
+      {!sharable && (verified ? (
         <Button className="mt-5" fullWidth isLoading={updating} onClick={toggle}>Publish page</Button>
-      )}
+      ) : <div className="mt-5"><VerificationButton>Verify email to publish</VerificationButton></div>)}
       {sharable && (
         <div className="mt-5 space-y-3 animate-fade-in">
           <div className="flex items-center gap-2 rounded-full border border-border bg-background py-1 pl-4 pr-1">

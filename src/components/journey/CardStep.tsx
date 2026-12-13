@@ -5,6 +5,7 @@ import SafeImage from "@/components/ui/SafeImage";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, ImagePlus, Wand2 } from "lucide-react";
 import toast from "react-hot-toast";
+import { VerificationButton } from "@/components/auth/EmailVerification";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Eyebrow } from "@/components/ui/Eyebrow";
@@ -27,6 +28,7 @@ const CARD_ELEMENT_ID = "ikigai-card-capture";
 export default function CardStep(): React.ReactElement {
   const router = useRouter();
   const uid = useAuthStore((s) => s.uid);
+  const verified = useAuthStore((s) => s.authEmailVerified);
   const ikigai = useIkigaiStore((s) => s.ikigaiData);
   const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
   const personName = useProfileStore((s) => formatPersonName(s.profile));
@@ -177,7 +179,7 @@ export default function CardStep(): React.ReactElement {
               </div>
             </fieldset>
 
-            <Button
+            {verified ? <Button
               variant="secondary"
               fullWidth
               onClick={handleGenerate}
@@ -186,7 +188,7 @@ export default function CardStep(): React.ReactElement {
               leftIcon={<Wand2 className="size-4" aria-hidden="true" />}
             >
               Generate background
-            </Button>
+            </Button> : <VerificationButton>Verify to generate a background</VerificationButton>}
 
             <div>
               <p className="mb-2 flex items-center gap-2 text-sm font-medium">
@@ -237,9 +239,10 @@ export default function CardStep(): React.ReactElement {
             <ButtonLink href="/generate-ikigai/report" variant="ghost">
               <ArrowLeft className="size-4" aria-hidden="true" /> My purpose
             </ButtonLink>
+            {!verified && ikigai.ikigaiSharableUrl ? <VerificationButton>Verify to update public card</VerificationButton> :
             <Button size="lg" onClick={handleSave} isLoading={isSaving} loadingText="Saving card…" disabled={isGenerating}>
               Save my card
-            </Button>
+            </Button>}
           </div>
         </div>
       </div>

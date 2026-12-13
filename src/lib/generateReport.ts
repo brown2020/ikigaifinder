@@ -6,6 +6,7 @@ import { GENERATION_TIMEOUT_MS, TEXT_MODEL, TEXT_PROVIDER_OPTIONS } from "@/cons
 import { z } from "zod";
 import { IKIGAI_REPORT_PROMPT } from "@/constants/systemPrompt";
 import { requireAuth } from "@/lib/auth/session-server";
+import { emailVerificationError } from "@/lib/auth/verified-email";
 import { rateLimitAI } from "./rateLimit";
 import { generateReportSchema, sanitizeInput } from "./validation";
 import type { IkigaiReport } from "@/types";
@@ -63,6 +64,9 @@ export async function generateIkigaiReport(
   } catch {
     return { error: "You must be signed in to see your report." };
   }
+
+  const denied = await emailVerificationError(uid);
+  if (denied) return { error: denied.error };
 
   const rateLimit = await rateLimitAI(uid);
   if (!rateLimit.success) {

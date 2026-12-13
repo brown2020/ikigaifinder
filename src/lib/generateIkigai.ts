@@ -7,6 +7,7 @@ import { GENERATION_TIMEOUT_MS, TEXT_MODEL, TEXT_PROVIDER_OPTIONS } from "@/cons
 import { z } from "zod";
 import { IKIGAI_SYSTEM_PROMPT } from "@/constants/systemPrompt";
 import { requireAuth } from "@/lib/auth/session-server";
+import { emailVerificationError } from "@/lib/auth/verified-email";
 import { rateLimitAI } from "./rateLimit";
 import { generateIkigaiSchema, sanitizeInput, type FutureRefinement } from "./validation";
 import { FUTURES_PER_RUN } from "@/utils/ikigaiList";
@@ -78,6 +79,9 @@ export async function generateIkigai(
   } catch {
     throw new Error("You must be signed in to generate ikigai statements.");
   }
+
+  const denied = await emailVerificationError(uid);
+  if (denied) throw new Error(denied.error);
 
   const rateLimit = await rateLimitAI(uid);
   if (!rateLimit.success) {

@@ -4,6 +4,7 @@ import { openai } from "@ai-sdk/openai";
 import { APICallError, generateImage as generateProviderImage } from "ai";
 import { adminBucket } from "@/firebase/firebaseAdmin";
 import { requireAuth } from "@/lib/auth/session-server";
+import { emailVerificationError } from "@/lib/auth/verified-email";
 import { GENERATION_TIMEOUT_MS, IMAGE_MODEL } from "@/constants/ai";
 import { rateLimitImageGen } from "./rateLimit";
 import { generateImageSchema, sanitizeInput } from "./validation";
@@ -47,6 +48,9 @@ export async function generateImage(
   } catch {
     return { error: "You must be signed in to generate images." };
   }
+
+  const denied = await emailVerificationError(uid);
+  if (denied) return { error: denied.error };
 
   const validationResult = generateImageSchema.safeParse({ prompt, uid });
   if (!validationResult.success) {

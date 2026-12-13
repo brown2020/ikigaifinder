@@ -39,6 +39,29 @@ describe("firestore.rules", () => {
     await assertSucceeds(setDoc(doc(alice(), "ikigaiProfiles/alice/covers/two"), { downloadUrl: "x" }));
   });
 
+  it("only allows the server to publish, even with a verified token", async () => {
+    const db = env.authenticatedContext("bob", { email_verified: true }).firestore();
+    const card = doc(db, "ikigaiUsers/bob/ikigai/main");
+    const draft = { ikigaiCoverImage: "generated/bob/card.png", ikigaiCardName: "Bob" };
+    await assertFails(setDoc(card, { ...draft, ikigaiSharableUrl: true }));
+    await assertSucceeds(setDoc(card, { ...draft, ikigaiSharableUrl: false }));
+    await assertFails(setDoc(card, { ikigaiSharableUrl: true }, { merge: true }));
+  });
+
+  it("prevents direct changes to published content but allows questionnaire saves and unpublishing", async () => {
+    const card = doc(alice(), "ikigaiUsers/alice/ikigai/main");
+    for (const change of [
+      { ikigaiCoverImage: "generated/alice/other.png" }, { ikigaiCardName: "Updated" },
+      { ikigaiCardStatement: "New statement" }, { ikigaiSelected: { ikigai: "New choice" } },
+      { ikigaiReport: { keywords: { love: ["New"] } } },
+    ]) {
+      await assertFails(setDoc(card, change, { merge: true }));
+    }
+    await assertSucceeds(setDoc(card, { answers: [], ikigaiSelected: null, ikigaiOptions: [] }, { merge: true }));
+    await assertSucceeds(setDoc(card, { ikigaiSharableUrl: false }, { merge: true }));
+    await assertSucceeds(setDoc(card, { ikigaiCoverImage: "generated/alice/other.png" }, { merge: true }));
+  });
+
   it("denies another signed-in user every read and write", async () => {
     await assertFails(getDoc(doc(mallory(), "ikigaiUsers/alice/ikigai/main")));
     await assertFails(setDoc(doc(mallory(), "ikigaiUsers/alice/ikigai/main"), { ikigaiSharableUrl: false }, { merge: true }));

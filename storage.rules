@@ -16,10 +16,12 @@ service firebase.storage {
           || request.resource.contentType == 'image/webp');
     }
 
-    // User-generated AI images (Admin SDK writes server-side; client access owner-only)
+    // Card saves use fresh filenames. Overwriting a previously published
+    // object would change the public image without the server's approval.
     match /generated/{userId}/{fileName} {
       allow read: if isOwner(userId);
-      allow write: if isOwner(userId)
+      allow create: if isOwner(userId)
+        && resource == null
         && isRasterImage()
         && request.resource.size < 20 * 1024 * 1024;
     }

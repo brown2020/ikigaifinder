@@ -32,6 +32,7 @@ interface IkigaiStore {
    */
   updateIkigai: (data: IkigaiUpdate, options?: { quiet?: boolean; base?: QuestionStep[] }) => Promise<boolean>;
   saveStep: (input: NextStepSaveInput) => Promise<NextStepSaveError | null>;
+  recordPublication: (uid: string, published: boolean) => void;
   resetIkigai: () => void;
 }
 
@@ -143,6 +144,11 @@ export const useIkigaiStore = create<IkigaiStore>()(
           set((s) => ({ pendingSaves: Math.max(0, s.pendingSaves - 1) }), false, "ikigai/updateEnd");
         }
       }
+    },
+
+    recordPublication: (uid, published) => {
+      if (!uid || !isCurrentUser(uid)) return;
+      set((s) => ({ ikigaiData: { ...s.ikigaiData, ikigaiSharableUrl: published } }), false, "ikigai/publication");
     },
 
     resetIkigai: () =>

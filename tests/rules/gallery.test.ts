@@ -13,7 +13,10 @@ vi.mock("@/firebase/firebaseAdmin", async () => {
   const { Firestore } = await import("firebase-admin/firestore");
   return {
     adminDb: new Firestore({ projectId: "demo-ikigaifinder", host: "127.0.0.1:8085", ssl: false }),
-    adminAuth: { getUsers: async () => ({ users: [{ uid: "owner", email: "private@example.org", metadata: {} }] }) },
+    adminAuth: {
+      getUser: async () => ({ emailVerified: true }),
+      getUsers: async () => ({ users: [{ uid: "owner", email: "private@example.org", metadata: {} }] }),
+    },
     adminBucket: { file: () => ({ getMetadata: async () => {
       if (!viewer.generation) throw new Error("Storage unavailable");
       return [{ generation: viewer.generation, contentType: "image/png", size: 80 }];

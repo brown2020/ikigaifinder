@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { adminDb } from "@/firebase/firebaseAdmin";
 import { getOptionalServerUid } from "@/lib/auth/session-server";
+import { emailVerificationError } from "@/lib/auth/verified-email";
 import { mediaUrlForPath, savedCoverPath } from "@/utils/storageUrl";
 
 export const maxDuration = 60;
@@ -35,6 +36,9 @@ export async function PATCH(request: NextRequest): Promise<NextResponse> {
   const docRef = adminDb.doc(`ikigaiUsers/${userId}/ikigai/main`);
 
   if (sharable) {
+    const denied = await emailVerificationError(viewerUid);
+    if (denied) return NextResponse.json({ error: denied.error }, { status: denied.status });
+
     const published = await adminDb.runTransaction(async (tx) => {
       const stored = (await tx.get(docRef)).get("ikigaiCoverImage");
       const path = savedCoverPath(userId, stored);

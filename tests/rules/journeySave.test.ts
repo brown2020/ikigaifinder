@@ -8,10 +8,15 @@ import { defaultIkigai, fetchIkigaiData, updateIkigaiData } from "@/services/iki
 import { mergeIkigaiLists, recentIdeas } from "@/utils/ikigaiList";
 import type { IkigaiData, IkigaiReport } from "@/types";
 
+const getUser = vi.hoisted(() => vi.fn());
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session-server", () => ({ requireAuth: vi.fn() }));
 vi.mock("@/firebase/firebaseAdmin", async () => {
   const { Firestore } = await import("firebase-admin/firestore");
-  return { adminDb: new Firestore({ projectId: "demo-ikigaifinder", host: "127.0.0.1:8085", ssl: false }) };
+  return {
+    adminAuth: { getUser },
+    adminDb: new Firestore({ projectId: "demo-ikigaifinder", host: "127.0.0.1:8085", ssl: false }),
+  };
 });
 vi.mock("@/firebase/firebaseClient", () => ({
   loadFirestore: async () => ({ ...await import("firebase/firestore"), db: owner }),
@@ -45,11 +50,42 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   vi.mocked(requireAuth).mockResolvedValue({ uid: "alex" });
+  getUser.mockReset().mockResolvedValue({ emailVerified: true });
   await ref.set(existing);
 });
 afterAll(async () => {
   await env?.cleanup();
   await adminDb.terminate();
+});
+
+it("requires verification for published replacements, without withdrawing approval on denial", async () => {
+  const approval = adminDb.doc("_ikigaiGallery/alex");
+  await approval.set({ featured: true });
+  const replacement = { ikigaiCoverImage: "generated/alex/new.png" };
+  getUser.mockResolvedValue({ emailVerified: false });
+  for (const patch of [replacement, { ikigaiCardName: "A" }, { ikigaiCardStatement: "New statement" },
+    { ikigaiSelected: ideas[1] }, { ikigaiReport: report }]) {
+    expect(await saveJourney("alex", patch)).toBe("rejected");
+  }
+  expect(getUser).toHaveBeenCalledWith("alex");
+  expect((await ref.get()).data()).toEqual(existing);
+  expect((await approval.get()).exists).toBe(true);
+
+  getUser.mockResolvedValue({ emailVerified: true });
+  expect(await saveJourney("alex", replacement)).toBe("saved");
+  expect((await approval.get()).exists).toBe(false);
+  expect((await ref.get()).data()).toMatchObject({ ...replacement, ikigaiSharableUrl: true });
+});
+
+it("keeps private cards, draft backgrounds, private choices and reports independent of verification", async () => {
+  getUser.mockResolvedValue({ emailVerified: false });
+  await ref.update({ ikigaiCardStatement: "Original public statement" });
+  expect(await saveJourney("alex", { ikigaiImage: "generated/alex/background.jpg" })).toBe("saved");
+  expect(await saveJourney("alex", { ikigaiReport: report })).toBe("saved");
+  expect(await saveJourney("alex", { ikigaiSelected: ideas[1] })).toBe("saved");
+  await ref.update({ ikigaiSharableUrl: false });
+  expect(await saveJourney("alex", { ikigaiCoverImage: "generated/alex/private.png" })).toBe("saved");
+  expect(getUser).not.toHaveBeenCalled();
 });
 
 it("saves 38 + 3 futures, reloads, and chooses one without resending the list", async () => {

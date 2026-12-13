@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowLeft, ArrowRight, Blend, Eraser, Sparkles } from "lucide-react";
 import toast from "react-hot-toast";
+import { VerificationButton, VerificationDialog, VerificationScreen } from "@/components/auth/EmailVerification";
 import AskFriends from "@/components/share/AskFriends";
 import SocialPortrait from "@/components/share/SocialPortrait";
 import { purposePortraits } from "@/utils/portraits";
@@ -16,7 +17,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Input";
 import { useIkigaiGenerator } from "@/hooks/use-ikigai-generator";
 import type { FutureRefinement } from "@/lib/validation";
-import { selectIsSaving, useIkigaiStore } from "@/zustand";
+import { selectIsSaving, useAuthStore, useIkigaiStore } from "@/zustand";
 import { displayStatement, FUTURES_PER_RUN, IDEA_LIMIT, isSameStatement, recentIdeas, SHORTLIST_LIMIT } from "@/utils/ikigaiList";
 import { REFINE_PRESETS } from "@/constants/questions";
 import { firstIncompleteSection, firstUnstartedSection, isSectionStarted } from "@/utils/journey";
@@ -50,7 +51,6 @@ function useIdeaList(
   ikigai: Ikigai,
   selected: IkigaiData | null,
   shortlist: IkigaiData[],
-  canStart: boolean,
   listRef: React.RefObject<HTMLElement | null>
 ) {
   const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
@@ -60,9 +60,15 @@ function useIdeaList(
   const [batch, setBatch] = useState<{ previousCount: number; request: IdeaRequest } | null>(null);
   const { generate, isGenerating, error, clearError } = useIkigaiGenerator(setOptions);
   const autoStarted = useRef(false);
+  const verified = useAuthStore((s) => s.authEmailVerified);
+  const [pending, setPending] = useState<IdeaRequest | null>(null);
 
   const run = useCallback(
     async (current: IkigaiData[], request: IdeaRequest) => {
+      if (!verified) {
+        setPending(request);
+        return;
+      }
       setBatch({ previousCount: current.length, request });
       const list = listRef.current;
       if (current.length > 0 && list && list.getBoundingClientRect().top < 0) {
@@ -81,14 +87,21 @@ function useIdeaList(
       const saved = await updateIkigai({ ikigaiOptions: recent, ikigaiGuidance: guidance });
       if (!saved) toast.error("These ideas are visible here, but we couldn’t save them to your account.");
     },
-    [generate, answers, updateIkigai, listRef, guidance, selected, shortlist]
+    [verified, generate, answers, updateIkigai, listRef, guidance, selected, shortlist]
   );
 
   useEffect(() => {
-    if (autoStarted.current || !canStart || options.length > 0) return;
+    if (!verified) return;
+    if (pending) {
+      autoStarted.current = true;
+      setPending(null);
+      void run(options, pending);
+      return;
+    }
+    if (autoStarted.current || options.length > 0) return;
     autoStarted.current = true;
     void run([], { guidance });
-  }, [canStart, options.length, guidance, run]);
+  }, [verified, pending, options, guidance, run]);
 
   const explore = (text = guidance) => void run(options, { guidance: text });
   const refine = (item: IkigaiData, note: string) => {
@@ -117,23 +130,32 @@ function useIdeaList(
 
   const freshCount = batch ? Math.max(0, options.length - batch.previousCount) : 0;
   return {
+    verifying: !verified && !!pending, cancelPending: () => setPending(null),
     options, setOptions, guidance, setGuidance, isGenerating, error, clearError,
     explore, refine, retry, keepOnly, freshCount, refinement: batch?.request.refinement,
   };
 }
 
 export default function IdeasStep(): React.ReactElement {
-  const router = useRouter();
+  const uid = useAuthStore((s) => s.uid);
+  const verified = useAuthStore((s) => s.authEmailVerified);
   const ikigai = useIkigaiStore((s) => s.ikigaiData);
+  const missingSection = firstUnstartedSection(ikigai.answers);
+  if (missingSection) return <MissingAnswers answers={ikigai.answers} section={missingSection} />;
+  if (!verified && !ikigai.ikigaiOptions.length && !ikigai.ikigaiShortlist?.length) return <VerificationScreen />;
+  return <IdeasWorkspace key={uid} ikigai={ikigai} />;
+}
+
+function IdeasWorkspace({ ikigai }: { ikigai: Ikigai }) {
+  const router = useRouter();
   const updateIkigai = useIkigaiStore((s) => s.updateIkigai);
   const isSaving = useIkigaiStore(selectIsSaving);
-  const missingSection = firstUnstartedSection(ikigai.answers);
   const listRef = useRef<HTMLElement>(null);
   const [selected, setSelected] = useState<IkigaiData | null>(() =>
     ikigai.ikigaiOptions.find((item) => isSameStatement(item, ikigai.ikigaiSelected)) ?? null
   );
   const [shortlist, setShortlist] = useState<IkigaiData[]>(ikigai.ikigaiShortlist ?? []);
-  const ideas = useIdeaList(ikigai, selected, shortlist, !missingSection, listRef);
+  const ideas = useIdeaList(ikigai, selected, shortlist, listRef);
   const [view, setView] = useState<"all" | "shortlist">("all");
 
   const isShortlisted = (item: IkigaiData) => shortlist.some((o) => isSameStatement(o, item));
@@ -190,8 +212,6 @@ export default function IdeasStep(): React.ReactElement {
     router.push("/generate-ikigai/report");
   };
 
-  if (missingSection) return <MissingAnswers answers={ikigai.answers} section={missingSection} />;
-
   const card = (item: IkigaiData, index: number) => (
     <StatementCard
       key={item.ikigai}
@@ -215,6 +235,7 @@ export default function IdeasStep(): React.ReactElement {
   return (
     <div className="mx-auto w-full max-w-6xl px-5 pb-40 pt-6 sm:px-8 sm:pb-32">
       <JourneyProgress current="ideas" />
+      {ideas.verifying && <VerificationDialog onClose={ideas.cancelPending} />}
 
       <section ref={listRef} aria-labelledby="futures-heading" className="scroll-mt-24">
         <FuturesHeader ideas={ideas} view={view} onExplore={() => explore()} />
@@ -269,20 +290,28 @@ export default function IdeasStep(): React.ReactElement {
             <ArrowLeft className="size-4" aria-hidden="true" /> Answers
           </ButtonLink>
           {selected && <p className="hidden min-w-0 truncate text-sm sm:block">Your choice: {selected.future?.title || displayStatement(selected.ikigai)}</p>}
-          <Button
-            size="lg"
-            className="max-xs:px-3 max-xs:text-sm"
-            onClick={handleContinue}
-            disabled={!selected || ideas.isGenerating}
-            isLoading={isSaving}
-            loadingText="Saving…"
-            rightIcon={<ArrowRight className="size-4" aria-hidden="true" />}
-          >
-            {selected ? "See my purpose" : "Choose a future"}
-          </Button>
+          <ContinueButton ikigai={ikigai} selected={selected} onClick={handleContinue} generating={ideas.isGenerating} saving={isSaving} />
         </div>
       </div>
     </div>
+  );
+}
+
+function ContinueButton({ ikigai, selected, onClick, generating, saving }: {
+  ikigai: Ikigai; selected: IkigaiData | null; onClick: () => void; generating: boolean; saving: boolean;
+}) {
+  const verified = useAuthStore((s) => s.authEmailVerified);
+  // Legacy public cards display the current choice instead of a frozen statement.
+  if (!verified && ikigai.ikigaiSharableUrl && !ikigai.ikigaiCardStatement &&
+    selected && selected.ikigai !== ikigai.ikigaiSelected?.ikigai) {
+    return <VerificationButton>Verify to update public card</VerificationButton>;
+  }
+  return (
+    <Button size="lg" className="max-xs:px-3 max-xs:text-sm" onClick={onClick}
+      disabled={!selected || generating} isLoading={saving} loadingText="Saving…"
+      rightIcon={<ArrowRight className="size-4" aria-hidden="true" />}>
+      {selected ? "See my purpose" : "Choose a future"}
+    </Button>
   );
 }
 

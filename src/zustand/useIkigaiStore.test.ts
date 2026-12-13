@@ -44,6 +44,16 @@ describe("ikigai saves", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it("allows private saves after unpublishing and ignores stale confirmations from another user", () => {
+    const { recordPublication } = useIkigaiStore.getState();
+    recordPublication("alex", true);
+    expect(useIkigaiStore.getState().ikigaiData.ikigaiSharableUrl).toBe(true);
+    recordPublication("alex", false);
+    recordPublication("sam", true);
+    expect(useIkigaiStore.getState().ikigaiData.ikigaiSharableUrl).toBe(false);
+    expect(saveJourney).not.toHaveBeenCalled();
+  });
+
   it("writes explicit clears without sending unrelated fields or changing sharing", async () => {
     useIkigaiStore.setState({
       ikigaiData: { ...defaultIkigai, ikigaiCoverImage: "cover", ikigaiSharableUrl: true },

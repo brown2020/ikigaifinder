@@ -4,11 +4,14 @@ import type { IkigaiData } from "@/types";
 
 type StreamResult = { updates: IkigaiData[][]; error?: Error };
 
-const { requireAuth, streamText } = vi.hoisted(() => ({
+const { requireAuth, getUser, streamText } = vi.hoisted(() => ({
   requireAuth: vi.fn(),
+  getUser: vi.fn(),
   streamText: vi.fn(),
 }));
 
+vi.mock("server-only", () => ({}));
+vi.mock("@/firebase/firebaseAdmin", () => ({ adminAuth: { getUser } }));
 vi.mock("@/lib/auth/session-server", () => ({ requireAuth }));
 vi.mock("@ai-sdk/openai", () => ({ openai: (id: string) => ({ id }) }));
 vi.mock("@ai-sdk/rsc", () => ({
@@ -41,7 +44,7 @@ vi.mock("@ai-sdk/rsc", () => ({
 vi.mock("ai", async (importOriginal) => ({ ...(await importOriginal<typeof import("ai")>()), streamText }));
 
 const { generateIkigai } = await import("./generateIkigai");
-const { rateLimitAI } = await import("./rateLimit");
+const { getRateLimitStatus, rateLimitAI } = await import("./rateLimit");
 
 function elementStreamOf(...elements: unknown[]) {
   return {
@@ -72,13 +75,31 @@ const element = {
 describe("generateIkigai server action", () => {
   beforeEach(() => {
     requireAuth.mockReset();
+    getUser.mockReset().mockResolvedValue({ emailVerified: true });
     streamText.mockReset();
   });
 
   it("refuses callers without a session and never calls the model", async () => {
     requireAuth.mockRejectedValue(new Error("Unauthorized"));
     await expect(generateIkigai(questions)).rejects.toThrow(/signed in/i);
+    expect(getUser).not.toHaveBeenCalled();
     expect(streamText).not.toHaveBeenCalled();
+  });
+
+  it("checks live verification before spending quota for ideas or refinements, even with an old session", async () => {
+    requireAuth.mockResolvedValue({ uid: "pending", email_verified: true });
+    getUser.mockResolvedValue({ emailVerified: false });
+    await expect(generateIkigai(questions)).rejects.toThrow("Verify your email to continue.");
+    await expect(generateIkigai(questions, "", [], { statement: element.statement, note: "More teaching" }))
+      .rejects.toThrow("Verify your email to continue.");
+    expect(getUser).toHaveBeenCalledWith("pending");
+    expect(getRateLimitStatus("ai:pending").resetIn).toBe(0);
+    expect(streamText).not.toHaveBeenCalled();
+
+    getUser.mockResolvedValue({ emailVerified: true });
+    streamText.mockReturnValue(elementStreamOf(element));
+    await generateIkigai(questions);
+    expect(streamText).toHaveBeenCalledOnce();
   });
 
   it("stops a signed-in user who exceeds the AI rate limit before calling the model", async () => {

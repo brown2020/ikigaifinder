@@ -36,6 +36,14 @@ describe("storage.rules", () => {
     await assertSucceeds(getBytes(ref(alice(), "generated/alice/card.png")));
   });
 
+  it("prevents in-place replacements of card images without blocking profile updates", async () => {
+    const storage = alice();
+    await assertFails(uploadBytes(ref(storage, "generated/alice/card.png"), png, { contentType: "image/png" }));
+    const profile = ref(storage, "users/alice/profile.png");
+    await assertSucceeds(uploadBytes(profile, png, { contentType: "image/png" }));
+    await assertSucceeds(uploadBytes(profile, png, { contentType: "image/png" }));
+  });
+
   it("denies other users and visitors", async () => {
     await assertFails(getBytes(ref(mallory(), "generated/alice/card.png")));
     await assertFails(uploadBytes(ref(mallory(), "generated/alice/evil.png"), png, { contentType: "image/png" }));

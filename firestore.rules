@@ -18,6 +18,19 @@ service cloud.firestore {
         || request.resource.data.ikigaiSharableUrl is bool;
     }
 
+    // Only the server can publish or replace public content. Questionnaire
+    // writes may still clear the choice while waiting for a session cookie.
+    function preservesPublication() {
+      let data = request.resource.data;
+      return data.get('ikigaiSharableUrl', false) == false
+        || (resource != null && resource.data.get('ikigaiSharableUrl', false) == true
+          && !data.diff(resource.data).affectedKeys().hasAny([
+            'ikigaiCoverImage', 'ikigaiCardName', 'ikigaiCardStatement', 'ikigaiReport'
+          ])
+          && (data.get('ikigaiSelected', null) == null
+            || !data.diff(resource.data).affectedKeys().hasAny(['ikigaiSelected'])));
+    }
+
     function ikigaiDocOk() {
       let data = request.resource.data;
       return data.keys().hasOnly([
@@ -103,7 +116,7 @@ service cloud.firestore {
         // which exposes just the card, statement, and map words; a public client read
         // would leak answers, reports, and history.
         allow read: if isOwner(userId);
-        allow write: if isOwner(userId) && ikigaiDocOk();
+        allow write: if isOwner(userId) && ikigaiDocOk() && preservesPublication();
       }
 
       // Settings/Profile Subcollection

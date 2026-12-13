@@ -1,17 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireAuth, providerImage, save, getSignedUrl, file } = vi.hoisted(() => {
+const { requireAuth, getUser, providerImage, save, getSignedUrl, file } = vi.hoisted(() => {
   const save = vi.fn();
   const getSignedUrl = vi.fn();
-  return { requireAuth: vi.fn(), providerImage: vi.fn(), save, getSignedUrl, file: vi.fn((path: string) => { void path; return { save, getSignedUrl }; }) };
+  return { requireAuth: vi.fn(), getUser: vi.fn(), providerImage: vi.fn(), save, getSignedUrl, file: vi.fn((path: string) => { void path; return { save, getSignedUrl }; }) };
 });
 
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session-server", () => ({ requireAuth }));
-vi.mock("@/firebase/firebaseAdmin", () => ({ adminBucket: { file } }));
+vi.mock("@/firebase/firebaseAdmin", () => ({ adminAuth: { getUser }, adminBucket: { file } }));
 vi.mock("@ai-sdk/openai", () => ({ openai: { image: (id: string) => ({ id }) } }));
 vi.mock("ai", async (importOriginal) => ({ ...(await importOriginal<typeof import("ai")>()), generateImage: providerImage }));
 
 const { generateImage } = await import("./generateImage");
+const { getRateLimitStatus } = await import("./rateLimit");
 const { APICallError } = await import("ai");
 const { IMAGE_MODEL } = await import("@/constants/ai");
 
@@ -22,6 +24,7 @@ describe("generateImage server action", () => {
     vi.stubEnv("OPENAI_API_KEY", "test-key");
     for (const fn of [requireAuth, providerImage, save, getSignedUrl, file]) fn.mockClear();
     requireAuth.mockResolvedValue({ uid: `user-${Math.random()}` });
+    getUser.mockReset().mockResolvedValue({ emailVerified: true });
     providerImage.mockResolvedValue({ image: { uint8Array: new Uint8Array(4096) } });
     getSignedUrl.mockResolvedValue(["https://storage.googleapis.com/bucket/generated/u/1.jpg"]);
   });
@@ -30,6 +33,16 @@ describe("generateImage server action", () => {
     requireAuth.mockRejectedValue(new Error("Unauthorized"));
     expect(await generateImage(prompt)).toEqual({ error: "You must be signed in to generate images." });
     expect(providerImage).not.toHaveBeenCalled();
+  });
+
+  it("does not charge quota, generate or upload for an unverified account", async () => {
+    requireAuth.mockResolvedValue({ uid: "pending" });
+    getUser.mockResolvedValue({ emailVerified: false });
+    expect(await generateImage(prompt)).toEqual({ error: "Verify your email to continue." });
+    expect(getUser).toHaveBeenCalledWith("pending");
+    expect(getRateLimitStatus("img:pending").resetIn).toBe(0);
+    expect(providerImage).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("makes exactly one provider attempt with the configured model, then stores the JPEG under the caller's folder", async () => {
