@@ -20,6 +20,7 @@ export function SignupForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [deliveryError, setDeliveryError] = useState<string | null>(null);
 
   const onSuccess = useCallback(() => {
     // Hard-nav after session cookie sync so proxy sees the httpOnly cookie.
@@ -38,15 +39,27 @@ export function SignupForm() {
         toast.error("Please enter your email and password.");
         return;
       }
-      await signupWithEmail(email.trim(), password, name.trim(), onSuccess);
+      await signupWithEmail(email.trim(), password, name.trim(), (failure) => {
+        if (failure) setDeliveryError(failure);
+        else onSuccess();
+      });
     },
     [clearError, email, name, onSuccess, password, signupWithEmail]
   );
 
+  if (deliveryError) {
+    return (
+      <AuthCard title="Your account is ready" description="You can still finish your answers and request a new link before generating ideas.">
+        <AuthErrorAlert message={deliveryError} />
+        <Button className="mt-5" fullWidth onClick={onSuccess}>Continue</Button>
+      </AuthCard>
+    );
+  }
+
   return (
     <AuthCard
       title="Create your account"
-      description="Save your answers, generate your ikigai, and share it."
+      description="Save your answers now. If you sign up with a password, we’ll email you a link to verify before generating ideas."
       footer={<FooterLinks mode="signup" />}
     >
       <SocialLogin onSuccess={onSuccess} />

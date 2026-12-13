@@ -3,6 +3,7 @@
 import SafeImage from "@/components/ui/SafeImage";
 import { ArrowRight, Lightbulb, Palette, RefreshCcw, Sparkles } from "lucide-react";
 import { ButtonLink } from "@/components/ui/Button";
+import { VerificationBanner } from "@/components/auth/EmailVerification";
 import { Card } from "@/components/ui/Card";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -48,6 +49,7 @@ export default function DashboardPage({ userId, initial, admin }: DashboardPageP
     if (status === "error") {
       return (
         <div className="mx-auto w-full max-w-6xl px-5 py-8">
+          <VerificationBanner />
           <button className="mb-6 text-primary" onClick={retry}>Couldn’t load your progress. Retry</button>
           {initial.coverImage && <CardDashboard userId={userId} initial={initial} coverImage={initial.coverImage} ikigai={null} />}
         </div>
@@ -57,6 +59,7 @@ export default function DashboardPage({ userId, initial, admin }: DashboardPageP
   }
   return (
     <>
+      <VerificationBanner />
       {admin && uid === userId && (
         <div className="mx-auto w-full max-w-6xl px-5 pt-4 text-right sm:px-8">
           <ButtonLink href="/admin" variant="neutral" size="sm" prefetch={false}>Admin</ButtonLink>

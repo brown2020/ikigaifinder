@@ -179,6 +179,16 @@ export async function rateLimitAdminEmail(): Promise<RateLimitResult> {
   return enforce("admin-email", { limit: 10, windowMs: 60_000 });
 }
 
+export async function rateLimitVerification(uid: string, reminder: boolean) {
+  const cooldown = await enforce(`verify:${uid}`, { limit: 1, windowMs: 60_000 });
+  if (!cooldown.success) return false;
+  const daily = await enforce(`${reminder ? "verify-reminder" : "verify-daily"}:${uid}`, {
+    limit: reminder ? 1 : 5, windowMs: 86_400_000,
+  });
+  if (!daily.success) return false;
+  return reminder || (await enforce("verification-mail", { limit: 30, windowMs: 60_000 })).success;
+}
+
 /**
  * Get current rate limit status without incrementing
  */

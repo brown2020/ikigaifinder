@@ -44,6 +44,9 @@ describe("deleteAccountData", () => {
       "_ikigaiGallery/user123",
       "_rateLimits/ai:user123",
       "_rateLimits/img:user123",
+      "_rateLimits/verify:user123",
+      "_rateLimits/verify-daily:user123",
+      "_rateLimits/verify-reminder:user123",
     ]);
   });
 

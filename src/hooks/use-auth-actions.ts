@@ -22,6 +22,7 @@ import {
 } from "@/lib/auth/session-client";
 import { isReactNativeWebView } from "@/utils/platform";
 import { safeInternalPath } from "@/components/auth/auth-page-utils";
+import { sendVerification } from "@/lib/auth/verification-client";
 
 // ============================================================================
 // Types
@@ -47,7 +48,7 @@ interface UseAuthActionsReturn {
     email: string,
     password: string,
     name: string,
-    onSuccess?: () => void
+    onSuccess?: (verificationError: string | null) => void
   ) => Promise<void>;
   /** Sign out the current user */
   signOut: (onSuccess?: () => void) => Promise<void>;
@@ -214,7 +215,7 @@ export function useAuthActions(): UseAuthActionsReturn {
       email: string,
       password: string,
       name: string,
-      onSuccess?: () => void
+      onSuccess?: (verificationError: string | null) => void
     ): Promise<void> => {
       setIsLoading(true);
       setError("");
@@ -248,13 +249,15 @@ export function useAuthActions(): UseAuthActionsReturn {
         }
         const idToken = await getIdToken(currentUser, true);
         await createServerSession(idToken);
+        const verificationError = currentUser.emailVerified ? null : await sendVerification(currentUser);
+        if (auth.currentUser !== currentUser) return;
 
         if (typeof window !== "undefined") {
           window.localStorage.setItem("generateEmail", email);
           window.localStorage.setItem("generateName", name);
         }
 
-        onSuccess?.();
+        onSuccess?.(verificationError);
       } catch (err) {
         handleAuthError(err);
       } finally {

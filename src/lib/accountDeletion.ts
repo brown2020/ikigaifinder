@@ -11,6 +11,9 @@ export const userDocumentPaths = (uid: string) => [
   `_ikigaiGallery/${uid}`,
   `_rateLimits/ai:${uid}`,
   `_rateLimits/img:${uid}`,
+  `_rateLimits/verify:${uid}`,
+  `_rateLimits/verify-daily:${uid}`,
+  `_rateLimits/verify-reminder:${uid}`,
 ];
 export const userStoragePrefixes = (uid: string) => [`generated/${uid}/`, `users/${uid}/`];
 

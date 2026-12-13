@@ -1,14 +1,14 @@
 "use server";
 
-import { createHash } from "node:crypto";
 import { z } from "zod";
-import { ADMIN_EMAIL_DOMAIN, ADMIN_EMAIL_FROM, IKIGAI_LINK } from "@/constants/adminEmail";
+import { ADMIN_EMAIL_FROM, IKIGAI_LINK } from "@/constants/adminEmail";
 import { company } from "@/constants/company";
 import { adminAuth, adminDb } from "@/firebase/firebaseAdmin";
 import { isAdmin } from "@/lib/auth/admin";
 import { requireAuth } from "@/lib/auth/session-server";
 import { emailAudience } from "@/lib/emailAudience";
 import { rateLimitAdminEmail } from "@/lib/rateLimit";
+import { deliver, unconfirmed } from "@/lib/resend";
 import { adminEmailSchema, audienceSchema, groupEmailSchema, type AdminEmailInput, type EmailAudience, type GroupEmail } from "@/lib/validation";
 import { renderIkigaiEmail } from "@/utils/ikigaiEmail";
 import { absoluteSiteUrl } from "@/utils/siteUrl";
@@ -16,7 +16,6 @@ import { savedCoverPath } from "@/utils/storageUrl";
 
 const unauthorized = "Admin session expired. Sign in again.";
 const unavailable = "Couldn’t check the account. Try again.";
-const unconfirmed = "Resend didn’t confirm acceptance. Check the Resend dashboard before changing the message.";
 
 async function recipient(uid: string) {
   const account = await adminAuth.getUser(uid);
@@ -124,30 +123,4 @@ export async function sendGroupEmail(input: GroupEmail) {
   if (result.error) return { error: result.error };
   const receipt = z.object({ data: z.array(z.object({ id: z.uuid() })).length(messages.length) }).safeParse(result.data);
   return receipt.success ? { accepted: messages.length } : { error: unconfirmed };
-}
-
-async function deliver(key: string, body: string, identity: string, batch: boolean) {
-  const fingerprint = createHash("sha256").update(identity).digest("hex");
-  try {
-    const response = await fetch(batch ? "https://api.resend.com/emails/batch" : "https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": `ikigai-admin/${fingerprint}`,
-      },
-      body,
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (response.status === 401 || response.status === 403) {
-      return { error: `Check the Resend API key and verify ${ADMIN_EMAIL_DOMAIN} in Resend.` };
-    }
-    if (response.status === 429) return { error: "Resend’s sending limit was reached. Check your quota before retrying." };
-    if (!response.ok) return { error: unconfirmed };
-    return { data: await response.json() as unknown };
-  } catch {
-    return { error: unconfirmed };
-  }
 }

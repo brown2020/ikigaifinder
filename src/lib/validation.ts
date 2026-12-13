@@ -9,6 +9,10 @@ export const adminEmailSchema = z.strictObject({
   message: z.string().max(EMAIL_MESSAGE_LIMIT).trim().min(1),
 });
 
+export const verificationAddressSchema = adminEmailSchema.shape.expectedEmail.refine(
+  (email) => !/\.(invalid|test|example|localhost|local)$/i.test(email)
+);
+
 const audienceStatus = z.enum(["any", "yes", "no"]);
 export const audienceSchema = z.strictObject({
   kind: z.enum(["notice", "reminder"]),

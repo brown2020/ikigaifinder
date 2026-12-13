@@ -51,7 +51,7 @@ export const useAuthStore = create<AuthStore>()(
     },
     setAuthDetails: (details) => {
       const changed = details.uid !== undefined && details.uid !== get().uid;
-      set(changed ? { ...details, isAdmin: false } : details, false, "auth/setDetails");
+      set(changed ? { authEmailVerified: false, ...details, isAdmin: false } : details, false, "auth/setDetails");
     },
     // Only called once Firebase has resolved to "signed out", so auth is ready.
     clearAuthDetails: () =>

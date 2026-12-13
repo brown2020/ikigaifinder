@@ -157,6 +157,13 @@ export function useAuthToken(
     refreshServerSession,
   ]);
 
+  // Include the new Firebase claims in the cookie through the same sign-out-safe queue.
+  useEffect(() => useAuthStore.subscribe((next, previous) => {
+    if (next.uid && next.uid === previous.uid && next.authEmailVerified && !previous.authEmailVerified) {
+      void refreshServerSession();
+    }
+  }), [refreshServerSession]);
+
   // Optionally refresh the server session periodically for long-lived Firebase sessions.
   useEffect(() => {
     if (!autoRefreshSession) return;
