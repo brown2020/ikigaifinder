@@ -124,9 +124,27 @@ it("sends separate messages, rechecks account changes and keeps the reviewed bat
   expect(await sendGroupEmail(draft)).toHaveProperty("error");
 });
 
+it("personalizes an unfiltered batch for each public card and uses a session-only destination otherwise", async () => {
+  vi.stubEnv("NEXT_PUBLIC_BASE_URL", "https://ikigaifinder.ai");
+  const recipients = ["alpha", "bravo", "private", "unfinished"].map((uid) => ({ uid, expectedEmail: account(uid).email }));
+  for (const { uid } of recipients.slice(0, 3)) {
+    await adminDb.doc(`ikigaiUsers/${uid}/ikigai/main`).set({
+      ikigaiCoverImage: `generated/${uid}/card.png`, ikigaiSharableUrl: uid !== "private",
+    });
+  }
+  expect(await sendGroupEmail({ ...draft, recipients, message: "View: {{ikigai_link}}" })).toEqual({ accepted: 4 });
+  const messages = JSON.parse(String(request.mock.calls[0][1]?.body));
+  for (const [i, { uid, expectedEmail }] of recipients.entries()) {
+    const path = i < 2 ? `/ikigai/${uid}` : "/my-ikigai";
+    expect(messages).toContainEqual(expect.objectContaining({
+      to: [expectedEmail], text: `View: https://ikigaifinder.ai${path}`,
+    }));
+  }
+});
+
 it("requires opt-in for reminders, never exposes the unsubscribe token in previews, and respects withdrawal", async () => {
   const audience = { ...all, kind: "reminder" } as const;
-  const reminder = { ...draft, audience };
+  const reminder = { ...draft, audience, message: "Your page: {{ikigai_link}}" };
   session.uid = "first";
   await expect(journeyReminders(true, "second")).rejects.toThrow();
   expect(await journeyReminders()).toMatchObject({ enabled: false });
@@ -140,6 +158,7 @@ it("requires opt-in for reminders, never exposes the unsubscribe token in previe
   const url = mail.headers["List-Unsubscribe"].slice(1, -1);
   expect(mail.headers["List-Unsubscribe-Post"]).toBe("List-Unsubscribe=One-Click");
   expect(mail.text).toContain(url);
+  expect(mail.text).not.toContain("{{ikigai_link}}");
   expect(mail.text).toContain("190 W Amado Rd");
   expect(JSON.stringify(preview)).not.toContain(new URL(url).searchParams.get("token"));
   expect(GET().status).toBe(200);

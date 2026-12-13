@@ -2,15 +2,17 @@
 
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { ADMIN_EMAIL_DOMAIN, ADMIN_EMAIL_FROM } from "@/constants/adminEmail";
+import { ADMIN_EMAIL_DOMAIN, ADMIN_EMAIL_FROM, IKIGAI_LINK } from "@/constants/adminEmail";
 import { company } from "@/constants/company";
-import { adminAuth } from "@/firebase/firebaseAdmin";
+import { adminAuth, adminDb } from "@/firebase/firebaseAdmin";
 import { isAdmin } from "@/lib/auth/admin";
 import { requireAuth } from "@/lib/auth/session-server";
 import { emailAudience } from "@/lib/emailAudience";
 import { rateLimitAdminEmail } from "@/lib/rateLimit";
 import { adminEmailSchema, audienceSchema, groupEmailSchema, type AdminEmailInput, type EmailAudience, type GroupEmail } from "@/lib/validation";
+import { renderIkigaiEmail } from "@/utils/ikigaiEmail";
 import { absoluteSiteUrl } from "@/utils/siteUrl";
+import { savedCoverPath } from "@/utils/storageUrl";
 
 const unauthorized = "Admin session expired. Sign in again.";
 const unavailable = "Couldn’t check the account. Try again.";
@@ -20,6 +22,14 @@ async function recipient(uid: string) {
   const account = await adminAuth.getUser(uid);
   if (account.disabled || !account.emailVerified) return null;
   return adminEmailSchema.shape.expectedEmail.safeParse(account.email).data ?? null;
+}
+
+async function publishedCard(uid: string) {
+  if (uid.includes("/")) return false;
+  const [card] = await adminDb.getAll(adminDb.doc(`ikigaiUsers/${uid}/ikigai/main`), {
+    fieldMask: ["ikigaiCoverImage", "ikigaiSharableUrl"],
+  });
+  return card.get("ikigaiSharableUrl") === true && !!savedCoverPath(uid, card.get("ikigaiCoverImage"));
 }
 
 export async function prepareAdminEmail(uid: string) {
@@ -53,8 +63,10 @@ export async function sendAdminEmail(input: AdminEmailInput) {
   }
   if (!email || email !== expectedEmail) return { error: "The recipient changed. Reopen the account before sending." };
 
-  const body = JSON.stringify({ from: ADMIN_EMAIL_FROM, to: [email], subject, text: message });
-  const result = await deliver(key, body, body, false);
+  const published = message.includes(IKIGAI_LINK) && await publishedCard(uid).catch(() => false);
+  const draft = { from: ADMIN_EMAIL_FROM, to: [email], subject, text: message };
+  const body = JSON.stringify({ ...draft, text: renderIkigaiEmail(message, uid, published) });
+  const result = await deliver(key, body, JSON.stringify(draft), false);
   if (result.error) return { error: result.error };
   const receipt = z.object({ id: z.uuid() }).safeParse(result.data);
   return receipt.success ? { id: receipt.data.id } : { error: unconfirmed };
@@ -97,11 +109,12 @@ export async function sendGroupEmail(input: GroupEmail) {
   if (!(await rateLimitAdminEmail()).success) return { error: "Send limit reached. Continue in a minute." };
 
   const { recipients, audience, subject, message } = parsed.data;
-  const live = await emailAudience(audience, recipients).catch(() => null);
+  const live = await emailAudience(audience, recipients, message.includes(IKIGAI_LINK)).catch(() => null);
   if (!live) return { error: "Couldn’t recheck this group. Try again." };
   const reviewed = new Map(recipients.map(({ uid, expectedEmail }) => [uid, expectedEmail]));
   const messages = live.recipients.filter(({ uid, expectedEmail }) => reviewed.get(uid) === expectedEmail)
-    .map(({ expectedEmail, token }) => groupMessage(expectedEmail, subject, message, token));
+    .map(({ uid, expectedEmail, published, token }) =>
+      groupMessage(expectedEmail, subject, renderIkigaiEmail(message, uid, published), token));
   if (!messages.length) return { accepted: 0 };
 
   // Keep the same key if a recipient opts out between a lost response and a retry.

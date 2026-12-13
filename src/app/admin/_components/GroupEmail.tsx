@@ -7,7 +7,7 @@ import { fieldClasses } from "@/components/ui/styles";
 import { ADMIN_EMAIL_FROM, EMAIL_BATCH_SIZE, INACTIVE_DAYS } from "@/constants/adminEmail";
 import { previewGroupEmail, sendGroupEmail } from "@/lib/adminEmail";
 import type { EmailAudience } from "@/lib/validation";
-import { EmailComposer, EmailFields } from "./AdminEmail";
+import { EmailBodyPreview, EmailComposer, EmailFields } from "./AdminEmail";
 
 type Preview = Extract<Awaited<ReturnType<typeof previewGroupEmail>>, { recipients: unknown }>;
 const all = { inactive: "any", purpose: "any", moonshot: "any", image: "any", card: "any", published: "any" } as const;
@@ -145,7 +145,7 @@ function GroupComposer({ setSending }: { setSending: (value: boolean) => void })
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {preview && <AudienceSummary preview={preview} />}
       <p className="border-t border-border pt-5 text-sm">From: {ADMIN_EMAIL_FROM}</p>
-      <p className="text-sm text-muted-foreground">Everyone receives the same message. Don’t include private details or promotions.</p>
+      <p className="text-sm text-muted-foreground">Use Insert Ikigai link to personalize each email. Don’t paste a specific user’s link or include private details or promotions.</p>
       <EmailFields {...{ subject, message, setSubject, setMessage }} />
       <Button disabled={!preview?.recipients.length || !subject.trim() || !message.trim()} onClick={() => setReview(true)}>Review group email</Button>
     </section>
@@ -205,7 +205,7 @@ function ReviewedMessage({ audience, preview, subject, message }: ReviewProps) {
       <AudienceSummary preview={preview} />
       <div className="space-y-3 rounded-xl border border-border p-4 wrap-anywhere">
         <h3 className="font-semibold">{subject.trim()}</h3>
-        <p className="whitespace-pre-wrap text-sm">{message.trim()}</p>
+        <EmailBodyPreview message={message} />
         {audience.kind === "reminder" && <p className="text-sm text-muted-foreground">A personal unsubscribe link and Ignite Channel’s postal address will be added.</p>}
       </div>
     </>

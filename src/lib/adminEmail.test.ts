@@ -2,12 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { prepareAdminEmail, sendAdminEmail } from "./adminEmail";
 import { resetRateLimit } from "./rateLimit";
 
-const { requireAuth, getUser, request } = vi.hoisted(() => ({
-  requireAuth: vi.fn(), getUser: vi.fn(), request: vi.fn<typeof fetch>(),
+const { requireAuth, getUser, getAll, request } = vi.hoisted(() => ({
+  requireAuth: vi.fn(), getUser: vi.fn(), getAll: vi.fn(), request: vi.fn<typeof fetch>(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session-server", () => ({ requireAuth }));
-vi.mock("@/firebase/firebaseAdmin", () => ({ adminAuth: { getUser }, adminDb: {} }));
+vi.mock("@/firebase/firebaseAdmin", () => ({ adminAuth: { getUser }, adminDb: { doc: (path: string) => path, getAll } }));
 
 const email = "member@example.org";
 const account = { uid: "member", email, emailVerified: true, disabled: false };
@@ -89,6 +89,26 @@ it("sends one plain-text message from Steve and reuses the same key after a lost
   expect(keys()[1]).toBe(keys()[0]);
   await sendAdminEmail({ ...draft, message: "Follow-up" });
   expect(keys()[2]).not.toBe(keys()[0]);
+  expect(getAll).not.toHaveBeenCalled();
+});
+
+it("resolves the Ikigai link using the current card and keeps private account IDs out of the email", async () => {
+  vi.stubEnv("NEXT_PUBLIC_BASE_URL", "https://ikigaifinder.ai");
+  const linked = { ...draft, message: "Your page: {{ikigai_link}}" };
+  for (const [published, image, path] of [
+    [true, "generated/member/card.png", "/ikigai/member"],
+    [false, "generated/member/card.png", "/my-ikigai"],
+    [true, "generated/other/card.png", "/my-ikigai"],
+    [true, undefined, "/my-ikigai"],
+  ] as const) {
+    getAll.mockResolvedValueOnce([{ get: (field: string) => field === "ikigaiSharableUrl" ? published : image }]);
+    expect(await sendAdminEmail(linked)).toEqual({ id });
+    expect(JSON.parse(String(request.mock.lastCall?.[1]?.body)).text).toBe(`Your page: https://ikigaifinder.ai${path}`);
+  }
+  expect(getAll).toHaveBeenCalledWith("ikigaiUsers/member/ikigai/main", { fieldMask: ["ikigaiCoverImage", "ikigaiSharableUrl"] });
+  getAll.mockRejectedValueOnce(new Error("unavailable"));
+  await sendAdminEmail(linked);
+  expect(JSON.parse(String(request.mock.lastCall?.[1]?.body)).text).toBe("Your page: https://ikigaifinder.ai/my-ikigai");
 });
 
 it("never treats unconfirmed or rejected responses as successful or returns raw provider errors", async () => {

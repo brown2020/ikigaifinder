@@ -7,20 +7,20 @@ import { adminEmailSchema, type EmailAudience, type GroupEmail } from "@/lib/val
 import { savedCoverPath } from "@/utils/storageUrl";
 
 type Account = Pick<UserRecord, "uid" | "email" | "emailVerified" | "disabled" | "metadata">;
-type Recipient = { uid: string; expectedEmail: string; token?: string };
+type Recipient = { uid: string; expectedEmail: string; published: boolean; token?: string };
 const present = (value: unknown) => typeof value === "string" && !!value.trim();
 const matches = (choice: EmailAudience["purpose"], value: boolean) => choice === "any" || (choice === "yes") === value;
 const timestamp = (value: unknown) =>
   value && typeof value === "object" && "toMillis" in value && typeof value.toMillis === "function" ? value.toMillis() : 0;
 
-async function statuses(accounts: Account[], filter: EmailAudience) {
+async function statuses(accounts: Account[], filter: EmailAudience, checkPublication: boolean) {
   const fields = {
     root: filter.inactive !== "any" ? ["lastSignIn"] : [],
     profile: [filter.purpose !== "any" && "profile.purposeId", filter.moonshot !== "any" && "profile.moonshotId"],
     journey: [
       filter.inactive !== "any" && "updatedAt", filter.purpose !== "any" && "ikigaiSelected.ikigai",
-      filter.image !== "any" && "ikigaiImage", (filter.card !== "any" || filter.published !== "any") && "ikigaiCoverImage",
-      filter.published !== "any" && "ikigaiSharableUrl",
+      filter.image !== "any" && "ikigaiImage", (filter.card !== "any" || checkPublication) && "ikigaiCoverImage",
+      checkPublication && "ikigaiSharableUrl",
     ],
     preference: filter.kind === "reminder" ? ["email", "token"] : [],
   };
@@ -59,14 +59,14 @@ async function statuses(accounts: Account[], filter: EmailAudience) {
 }
 
 /** A preview scans all Auth pages. Sending reads only the reviewed accounts, with fresh status and consent. */
-export async function emailAudience(filter: EmailAudience, reviewed?: GroupEmail["recipients"]) {
+export async function emailAudience(filter: EmailAudience, reviewed?: GroupEmail["recipients"], includeLinks = false) {
   const recipients = new Map<string, Recipient>();
   const cutoff = filter.inactive === "any" ? null : Date.now() - Number(filter.inactive) * 86_400_000;
   const counts = { matching: 0, unavailable: 0, notSubscribed: 0, duplicate: 0 };
   async function collect(records: Account[]) {
     const accounts = records.filter(({ uid }) => !uid.includes("/"));
     if (!accounts.length) return;
-    const status = await statuses(accounts, filter);
+    const status = await statuses(accounts, filter, includeLinks || filter.published !== "any");
     for (const account of accounts) {
       const row = status(account);
       if (cutoff && (!row.lastActive || row.lastActive > cutoff)) continue;
@@ -78,7 +78,7 @@ export async function emailAudience(filter: EmailAudience, reviewed?: GroupEmail
       if (filter.kind === "reminder" && !row.token) { counts.notSubscribed++; continue; }
       const key = email.toLowerCase();
       if (recipients.has(key)) { counts.duplicate++; continue; }
-      recipients.set(key, { uid: account.uid, expectedEmail: email, token: row.token });
+      recipients.set(key, { uid: account.uid, expectedEmail: email, published: row.published, token: row.token });
     }
   }
   if (reviewed) {

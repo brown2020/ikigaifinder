@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Mail } from "lucide-react";
+import { Link2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
-import { ADMIN_EMAIL_DOMAIN, ADMIN_EMAIL_FROM, EMAIL_MESSAGE_LIMIT, EMAIL_SUBJECT_LIMIT } from "@/constants/adminEmail";
+import { ADMIN_EMAIL_DOMAIN, ADMIN_EMAIL_FROM, EMAIL_MESSAGE_LIMIT, EMAIL_SUBJECT_LIMIT, IKIGAI_LINK } from "@/constants/adminEmail";
 import { useDirectoryRequest } from "@/hooks/use-directory-request";
 import { prepareAdminEmail, sendAdminEmail } from "@/lib/adminEmail";
 import type { AdminUser, AdminUserPage } from "@/types";
+import { renderIkigaiEmail } from "@/utils/ikigaiEmail";
 
-type Recipient = { uid: string; email: string; configured: boolean };
+type Recipient = { uid: string; email: string; configured: boolean; published: boolean };
 
 function unavailableReason(user: AdminUser) {
   if (user.state !== "Active") return user.state;
@@ -28,7 +29,7 @@ function useRecipient(onSelect: (recipient: Recipient) => void) {
         const result = await prepareAdminEmail(user.uid);
         if (!result.email) setError(result.error ?? "Couldn’t check the recipient.");
         else if (result.email !== user.email) setError("Email changed. Refresh the user directory before sending.");
-        else onSelect({ uid: user.uid, ...result });
+        else onSelect({ uid: user.uid, published: user.published, ...result });
       } catch {
         setError("Couldn’t check the recipient. Try again.");
       }
@@ -173,11 +174,37 @@ function ComposerActions({ delivery, recipient, subject, message, review, setRev
 export function EmailFields({ subject, message, setSubject, setMessage }: {
   subject: string; message: string; setSubject: (value: string) => void; setMessage: (value: string) => void;
 }) {
+  const withLink = `${message.trimEnd()}${message.trim() ? "\n\n" : ""}View your ikigai: ${IKIGAI_LINK}`;
+  const inserted = message.includes(IKIGAI_LINK);
   return (
     <>
       <Input label="Subject" required maxLength={EMAIL_SUBJECT_LIMIT} value={subject} onChange={(e) => setSubject(e.target.value)} />
       <Textarea label="Message" required rows={7} className="min-h-40 max-h-80" maxLength={EMAIL_MESSAGE_LIMIT} value={message}
         helperText="Plain text only. Replies go to the sender." onChange={(e) => setMessage(e.target.value)} />
+      <div className="space-y-2">
+        <Button variant="neutral" size="sm" leftIcon={<Link2 className="size-4" aria-hidden="true" />}
+          disabled={inserted || withLink.length > EMAIL_MESSAGE_LIMIT} onClick={() => setMessage(withLink)}>
+          {inserted ? "Ikigai link inserted" : "Insert Ikigai link"}
+        </Button>
+        <p className="text-sm text-muted-foreground">
+          {!inserted && withLink.length > EMAIL_MESSAGE_LIMIT ? "Shorten the message to add a link."
+            : "Opens each recipient’s published card, or their own Ikigai after sign-in. This never publishes a card."}
+        </p>
+      </div>
+    </>
+  );
+}
+
+export function EmailBodyPreview({ message, recipient }: { message: string; recipient?: Recipient }) {
+  const text = recipient
+    ? renderIkigaiEmail(message.trim(), recipient.uid, recipient.published)
+    : message.trim().replaceAll(IKIGAI_LINK, "[each recipient’s Ikigai link]");
+  return (
+    <>
+      <p className="whitespace-pre-wrap text-sm leading-relaxed">{text}</p>
+      {message.includes(IKIGAI_LINK) && <p className="text-sm text-muted-foreground">
+        Links are personalized at send time. Published cards open directly. Everyone else gets a sign-in link to their own card or dashboard.
+      </p>}
     </>
   );
 }
@@ -224,7 +251,7 @@ export function EmailComposer({ initialRecipient, onClose }: {
       ) : review ? (
         <div className="space-y-3 rounded-xl border border-border p-4 wrap-anywhere">
           <h3 className="font-semibold">{subject.trim()}</h3>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.trim()}</p>
+          <EmailBodyPreview message={message} recipient={recipient} />
         </div>
       ) : (
         <>

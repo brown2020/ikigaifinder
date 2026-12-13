@@ -101,6 +101,8 @@ Open **Admin → Email** (`/admin?view=email`).
 - **Group**: choose an essential account notice or an opt-in journey reminder. Start with all users or a preset, then combine status filters. **Preview audience** shows eligible addresses and exclusions. Compose, review and confirm before sending. Leave the tab open until complete. Each recipient gets a separate plain-text email. If sending pauses, check Resend and continue from the same tab; a fresh preview can change batch membership and duplicate earlier sends.
 - **One person**: search by name, email or exact user ID for account updates or support. You can also select **Email** next to an eligible account in **Admin → Users**.
 
+Choose **Insert Ikigai link** below the message in either composer. Move `{{ikigai_link}}` anywhere in the body. At send time each person gets their own published page or a private `/my-ikigai` link that asks them to sign in if necessary and opens their card or dashboard. This never changes publication. Don’t paste one person’s URL into a group message.
+
 Only active accounts with verified sign-in addresses qualify. Invitations to return or complete steps are reminders, not essential notices. Users opt in under **Profile → Email reminders** and can unsubscribe there or via a reminder. Do not send marketing or include private reflections. Messages come from `steve@ikigaifinder.ai`; replies go to that same address through its Google Workspace alias. Firebase sign-in and password reset messages are unchanged.
 
 1. Verify `ikigaifinder.ai` in [Resend Domains](https://resend.com/domains) using the DNS records Resend provides.
