@@ -82,8 +82,7 @@ it("sends one plain-text message from Steve and reuses the same key after a lost
   expect(url).toBe("https://api.resend.com/emails");
   expect(options).toMatchObject({ method: "POST", headers: { Authorization: "Bearer test-only" } });
   expect(JSON.parse(String(options?.body))).toEqual({
-    from: "steve@ikigaifinder.ai", reply_to: "steve@ignitechannel.com",
-    to: [email], subject: draft.subject.trim(), text: draft.message,
+    from: "steve@ikigaifinder.ai", to: [email], subject: draft.subject.trim(), text: draft.message,
   });
   const keys = () => request.mock.calls.map(([, init]) => new Headers(init?.headers).get("Idempotency-Key"));
   expect(keys()[0]).toMatch(/^ikigai-admin\/[a-f0-9]{64}$/);

@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { ADMIN_EMAIL_DOMAIN, ADMIN_EMAIL_FROM, ADMIN_EMAIL_REPLY_TO } from "@/constants/adminEmail";
+import { ADMIN_EMAIL_DOMAIN, ADMIN_EMAIL_FROM } from "@/constants/adminEmail";
 import { adminAuth } from "@/firebase/firebaseAdmin";
 import { isAdmin } from "@/lib/auth/admin";
 import { requireAuth } from "@/lib/auth/session-server";
@@ -50,9 +50,7 @@ export async function sendAdminEmail(input: AdminEmailInput) {
   }
   if (!email || email !== expectedEmail) return { error: "The recipient changed. Reopen the account before sending." };
 
-  const body = JSON.stringify({
-    from: ADMIN_EMAIL_FROM, reply_to: ADMIN_EMAIL_REPLY_TO, to: [email], subject, text: message,
-  });
+  const body = JSON.stringify({ from: ADMIN_EMAIL_FROM, to: [email], subject, text: message });
   // Resend remembers identical requests for 24 hours, including retries after a lost response.
   const fingerprint = createHash("sha256").update(body).digest("hex");
   try {
