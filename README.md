@@ -96,9 +96,9 @@ For a batch, choose **Re-render all remaining cards** and confirm **Start update
 
 ### Transactional email
 
-In **Admin → Users**, open an active account with a verified sign-in address, then select **Email user → Review email → Send email**. Only use this for account updates and support. Messages are plain text, from `steve@ignitechannel.com`, with replies going to the same address. Firebase sign-in and password reset messages are unchanged.
+In **Admin → Users**, open an active account with a verified sign-in address, then select **Email user → Review email → Send email**. Only use this for account updates and support. Messages are plain text, from `steve@ikigaifinder.ai`, with replies going to the same address. Firebase sign-in and password reset messages are unchanged.
 
-1. Verify `ignitechannel.com` in [Resend Domains](https://resend.com/domains) using the DNS records Resend provides.
+1. Verify `ikigaifinder.ai` in [Resend Domains](https://resend.com/domains) using the DNS records Resend provides. Set up a mailbox or forwarding for `steve@ikigaifinder.ai` to receive replies.
 2. Create a [sending-only API key](https://resend.com/api-keys) restricted to that domain. Set `RESEND_API_KEY` as a sensitive server environment variable in Vercel and redeploy each environment where real sends are intended. Without it, the composer is preview-only.
 3. Test with your own verified account first. A message ID means Resend accepted the request, not that it reached the inbox. Check [Resend Emails](https://resend.com/emails) for delivery status. Identical recipient, subject and body share an idempotency key for 24 hours. There are no automatic retries. The app limits attempts to 10 per minute and does not save draft or sent message content.
 

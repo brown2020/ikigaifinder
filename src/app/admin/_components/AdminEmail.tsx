@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Mail } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
-import { ADMIN_EMAIL_FROM, EMAIL_MESSAGE_LIMIT, EMAIL_SUBJECT_LIMIT } from "@/constants/adminEmail";
+import { ADMIN_EMAIL_DOMAIN, ADMIN_EMAIL_FROM, EMAIL_MESSAGE_LIMIT, EMAIL_SUBJECT_LIMIT } from "@/constants/adminEmail";
 import { prepareAdminEmail, sendAdminEmail } from "@/lib/adminEmail";
 import type { AdminUserDetail } from "@/types";
 
@@ -80,7 +80,7 @@ function Composer({ uid, email, configured, onClose }: {
         <dt className="text-muted-foreground">To</dt><dd>{email}</dd>
       </dl>
       {!configured && <p role="status" className="rounded-xl bg-muted p-3 text-sm">
-        Preview only. Verify ignitechannel.com in Resend, set RESEND_API_KEY in Vercel and redeploy to enable sending.
+        Preview only. Verify {ADMIN_EMAIL_DOMAIN} in Resend, set RESEND_API_KEY in Vercel and redeploy to enable sending.
       </p>}
       {receipt ? (
         <p role="status" className="text-sm wrap-anywhere">Resend accepted this email for delivery. Message ID: {receipt}</p>

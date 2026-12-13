@@ -2,7 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { ADMIN_EMAIL_FROM } from "@/constants/adminEmail";
+import { ADMIN_EMAIL_DOMAIN, ADMIN_EMAIL_FROM } from "@/constants/adminEmail";
 import { adminAuth } from "@/firebase/firebaseAdmin";
 import { isAdmin } from "@/lib/auth/admin";
 import { requireAuth } from "@/lib/auth/session-server";
@@ -67,7 +67,7 @@ export async function sendAdminEmail(input: AdminEmailInput) {
       signal: AbortSignal.timeout(15_000),
     });
     if (response.status === 401 || response.status === 403) {
-      return { error: "Check the Resend API key and verify ignitechannel.com in Resend." };
+      return { error: `Check the Resend API key and verify ${ADMIN_EMAIL_DOMAIN} in Resend.` };
     }
     if (response.status === 429) return { error: "Resend’s sending limit was reached. Check your quota before retrying." };
     if (!response.ok) return { error: unconfirmed };
