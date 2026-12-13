@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { adminDb } from "@/firebase/firebaseAdmin";
 
+export const maxDuration = 60;
+
 function page(body: string, status = 200) {
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
